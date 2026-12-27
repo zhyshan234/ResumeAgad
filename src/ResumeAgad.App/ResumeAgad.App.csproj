@@ -11,6 +11,26 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\ResumeAgad.Core\Fonts\LICENSE.txt" Link="licenses\Liberation fonts\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Adds the license of every library that ships with the app, including .NET, to the licenses folder. -->
+  <Target Name="AddLibraryLicenses" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_LibraryFile Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.NuGetPackageId)' != ''" />
+      <!-- One item for each library, with the folder NuGet downloaded it to. -->
+      <_Library Include="%(_LibraryFile.NuGetPackageId)">
+        <Folder>$(NuGetPackageRoot)$([System.String]::Copy('%(_LibraryFile.NuGetPackageId)').ToLowerInvariant())/%(_LibraryFile.NuGetPackageVersion)</Folder>
+      </_Library>
+      <_LibraryLicense Include="%(_Library.Folder)/LICENSE*;%(_Library.Folder)/THIRD-PARTY-NOTICES*" Library="%(_Library.Identity)" />
+      <_LibraryWithoutLicense Include="@(_Library)" Exclude="@(_LibraryLicense->'%(Library)')" />
+      <ResolvedFileToPublish Include="@(_LibraryLicense)" RelativePath="licenses/%(_LibraryLicense.Library)/%(Filename).txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Error Condition="'@(_LibraryWithoutLicense)' != ''" Text="No license file was found for @(_LibraryWithoutLicense)." />
+  </Target>
 
 </Project>

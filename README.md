@@ -32,6 +32,18 @@ dotnet test
 
 In Visual Studio, open `ResumeAgad.slnx`.
 
+## Make the setup file
+
+```powershell
+dotnet build installer
+```
+
+This makes `installer\bin\ResumeAgad-0.1.0-setup.exe`, which installs the app on 64-bit Windows. The other PC does not need .NET or Visual Studio. The version number comes from `Directory.Build.props`.
+
+- **Install:** open the setup file. It is not signed, so Windows may say it protected your PC. If you trust where the file came from, choose **More info**, then **Run anyway**. PCs with Smart App Control turned on may block it.
+- **Uninstall:** open Windows **Settings**, then **Apps**, then **Installed apps**, and remove ResumeAgad.
+- **Licenses:** the licenses of the fonts, SkiaSharp and .NET are in the `licenses` folder where the app is installed.
+
 ## How the code is organized
 
 | Folder | What it holds |
@@ -39,6 +51,7 @@ In Visual Studio, open `ResumeAgad.slnx`.
 | `src/ResumeAgad.App` | WPF screens and the code that connects them to the core |
 | `src/ResumeAgad.Core` | Resume rules, page drawing, layout matching and storage, with no screens |
 | `tests/ResumeAgad.Tests` | Tests of the core |
+| `installer` | The script that makes the setup file, using [Inno Setup](https://jrsoftware.org/isinfo.php) |
 | `docs` | [Product brief](docs/product-brief.md) and [decision records](docs/decisions) |
 
 ## How changes are made

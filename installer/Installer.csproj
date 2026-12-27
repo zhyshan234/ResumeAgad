@@ -1,0 +1,29 @@
+<Project>
+
+  <!-- Makes the setup file. Run it from the main folder with: dotnet build installer -->
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AppFolder>$(MSBuildProjectDirectory)\obj\app</AppFolder>
+    <SetupFolder>$(MSBuildProjectDirectory)\bin</SetupFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Tools.InnoSetup" Version="7.1.1" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <!-- This project has no code, so its build step makes the setup file instead of compiling. -->
+  <Target Name="Build">
+    <!-- Start empty, so files from an earlier build are not packed. -->
+    <RemoveDir Directories="$(AppFolder)" />
+    <!-- Self-contained means .NET is included, so people do not have to install it. -->
+    <Exec Command="dotnet publish ../src/ResumeAgad.App --configuration Release --runtime win-x64 --self-contained --output &quot;$(AppFolder)&quot;" />
+    <Exec Command="&quot;$(InnoSetupCompiler)&quot; /Qp &quot;/DAppVersion=$(Version)&quot; &quot;/DAppFolder=$(AppFolder)&quot; &quot;/O$(SetupFolder)&quot; ResumeAgad.iss" />
+    <Message Importance="high" Text="Setup file: $(SetupFolder)\ResumeAgad-$(Version)-setup.exe" />
+  </Target>
+
+</Project>

@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- The app's version. The installer uses it too. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+</Project>
