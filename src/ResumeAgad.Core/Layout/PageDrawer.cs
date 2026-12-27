@@ -20,7 +20,7 @@ public static class PageDrawer
 
         foreach (var text in page.Texts)
         {
-            using var font = ResumeFonts.Create(text.Style.Face, text.Style.Size);
+            using var font = ResumeFonts.Create(text.Style);
             paint.Color = SKColor.Parse(text.Style.Color);
             canvas.DrawText(text.Text, (float)text.X, (float)text.Y, SKTextAlign.Left, font, paint);
         }

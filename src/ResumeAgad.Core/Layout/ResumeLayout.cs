@@ -2,51 +2,91 @@ using System.Text.RegularExpressions;
 
 namespace ResumeAgad.Core.Layout;
 
-/// <summary>Lays out a resume on A4 pages, following the built-in template.</summary>
-public static partial class ResumeLayout
+/// <summary>Lays out a resume on A4 pages, following the built-in template and the look chosen for it.</summary>
+public partial class ResumeLayout
 {
-    public const double Margin = 42;
-
-    private const double ContentWidth = PageLayout.PageWidth - 2 * Margin;
-    private const double TextSize = 10.5;
-    private const double LineSpacing = 1.3;
     private const double PointIndent = 14;
     private const double BulletIndent = 4;
     private const double SideGap = 14;
     private const double RuleThickness = 0.8;
 
     private const string Ink = "#111827";
-    private const string LinkColor = "#1d4ed8";
     private const string Bullet = "•";
 
-    private static readonly TextStyle Plain = new(FontFace.Regular, TextSize, Ink);
-    private static readonly TextStyle Bold = Plain with { Face = FontFace.Bold };
-    private static readonly TextStyle Italic = Plain with { Face = FontFace.Italic };
-    private static readonly TextStyle NameStyle = Bold with { Size = TextSize * 1.62 };
-    private static readonly TextStyle HeadlineStyle = Bold with { Size = TextSize * 1.1 };
-    private static readonly TextStyle SectionTitleStyle = Bold with { Size = TextSize * 1.08 };
+    private readonly double _margin;
+    private readonly double _contentWidth;
+    private readonly double _textSize;
+    private readonly double _lineSpacing;
+    private readonly string _headingColor;
+    private readonly string _linkColor;
 
-    public static PageLayout Create(ResumeContent content) =>
-        PageBreaker.Break([.. HeaderRows(content.Profile), .. content.Sections.SelectMany(SectionRows)], Margin);
+    private readonly TextStyle _plain;
+    private readonly TextStyle _bold;
+    private readonly TextStyle _italic;
+    private readonly TextStyle _nameStyle;
+    private readonly TextStyle _headlineStyle;
+    private readonly TextStyle _sectionTitleStyle;
 
-    private static IEnumerable<Row> HeaderRows(Profile profile) =>
+    private ResumeLayout(ResumeLook look)
+    {
+        _margin = MarginOf(look);
+        _contentWidth = PageLayout.PageWidth - 2 * _margin;
+        _textSize = look.TextSize;
+        _lineSpacing = look.LineSpacing switch
+        {
+            LineSpacing.Tight => 1.15,
+            LineSpacing.Roomy => 1.45,
+            _ => 1.3,
+        };
+
+        // Text needs a contrast of at least 4.5:1 with the white page.
+        (_headingColor, _linkColor) = look.HeadingColor switch
+        {
+            HeadingColor.Navy => ("#1f3f75", "#1f3f75"),
+            HeadingColor.Maroon => ("#7a1f35", "#7a1f35"),
+            HeadingColor.Teal => ("#0f5c63", "#0f5c63"),
+            _ => (Ink, "#1d4ed8"),
+        };
+
+        _plain = new(look.Font, FontFace.Regular, _textSize, Ink);
+        _bold = _plain with { Face = FontFace.Bold };
+        _italic = _plain with { Face = FontFace.Italic };
+        _nameStyle = _bold with { Size = _textSize * 1.62 };
+        _headlineStyle = _bold with { Size = _textSize * 1.1 };
+        _sectionTitleStyle = _bold with { Size = _textSize * 1.08, Color = _headingColor };
+    }
+
+    public static PageLayout Create(ResumeContent content) => new ResumeLayout(content.Look).LayOut(content);
+
+    /// <summary>The space on each side of the page, in points.</summary>
+    public static double MarginOf(ResumeLook look) => look.Margins switch
+    {
+        Margins.Narrow => 32,
+        Margins.Wide => 56,
+        _ => 42,
+    };
+
+    private PageLayout LayOut(ResumeContent content) =>
+        PageBreaker.Break([.. HeaderRows(content.Profile), .. content.Sections.SelectMany(SectionRows)], _margin);
+
+    private IEnumerable<Row> HeaderRows(Profile profile) =>
     [
-        .. Centered([new TextRun(profile.Name.ToUpperInvariant(), NameStyle)]),
-        .. Centered([new TextRun(profile.Headline, HeadlineStyle)]),
+        .. Centered([new TextRun(profile.Name.ToUpperInvariant(), _nameStyle)]),
+        .. Centered([new TextRun(profile.Headline, _headlineStyle)]),
         .. ContactRows(profile),
     ];
 
-    private static IEnumerable<Row> ContactRows(Profile profile)
+    private IEnumerable<Row> ContactRows(Profile profile)
     {
         TextRun[] contacts =
         [
-            new(profile.Location, Plain),
-            new(profile.Phone, Plain),
+            new(profile.Location, _plain),
+            new(profile.Phone, _plain),
             new(profile.Email, LinkTo("mailto:" + ResumeFonts.RemoveInvisible(profile.Email).Trim())),
             .. profile.Links.Select(link => WebLink(link.Url)),
         ];
 
-        var separator = new TextRun(Bullet, Plain);
+        var separator = new TextRun(Bullet, _plain);
         var runs = contacts
             .Where(contact => !string.IsNullOrWhiteSpace(contact.Text))
             .SelectMany(contact => new[] { separator, contact })
@@ -55,16 +95,16 @@ public static partial class ResumeLayout
         return SpaceAbove(1, Centered(runs));
     }
 
-    private static IEnumerable<Row> SectionRows(Section section)
+    private IEnumerable<Row> SectionRows(Section section)
     {
         List<Row> rows =
         [
             .. section.Kind switch
             {
-                SectionKind.Text => Paragraph([new TextRun(section.Text, Plain)]),
+                SectionKind.Text => Paragraph([new TextRun(section.Text, _plain)]),
                 SectionKind.Skills => section.Entries.SelectMany(SkillRows),
                 _ => section.Entries.SelectMany((entry, index) =>
-                    SpaceAbove(index == 0 ? 0 : TextSize * 0.45, EntryRows(entry))),
+                    SpaceAbove(index == 0 ? 0 : _textSize * 0.45, EntryRows(entry))),
             },
         ];
 
@@ -72,10 +112,10 @@ public static partial class ResumeLayout
         return rows.Count == 0 ? [] : [.. SectionTitleRows(section.Title), .. rows];
     }
 
-    private static IEnumerable<Row> SectionTitleRows(string title)
+    private IEnumerable<Row> SectionTitleRows(string title)
     {
-        const double spaceAbove = TextSize * 0.8;
-        var rows = Paragraph([new TextRun(title.ToUpperInvariant(), SectionTitleStyle)], lineSpacing: 1.35);
+        var spaceAbove = _textSize * 0.8;
+        var rows = Paragraph([new TextRun(title.ToUpperInvariant(), _sectionTitleStyle)], lineSpacing: 1.35);
 
         // A section without a title still gets the space that separates it from the one above.
         if (rows.Count == 0)
@@ -85,22 +125,22 @@ public static partial class ResumeLayout
         rows[^1] = last with
         {
             Height = last.Height + 4,
-            Rules = [new PlacedRule(Margin, last.Height, ContentWidth, RuleThickness, Ink)],
+            Rules = [new PlacedRule(_margin, last.Height, _contentWidth, RuleThickness, _headingColor)],
         };
         return SpaceAbove(spaceAbove, KeepTogether(rows, withNext: true));
     }
 
-    private static IEnumerable<Row> SkillRows(Entry group)
+    private IEnumerable<Row> SkillRows(Entry group)
     {
         var name = string.IsNullOrWhiteSpace(group.Title) ? "" : group.Title.Trim() + ":";
-        return SpaceAbove(1, Paragraph([new TextRun(name, Bold), new TextRun(group.Text, Plain)]));
+        return SpaceAbove(1, Paragraph([new TextRun(name, _bold), new TextRun(group.Text, _plain)]));
     }
 
-    private static List<Row> EntryRows(Entry entry)
+    private List<Row> EntryRows(Entry entry)
     {
         var points = entry.Points.Where(point => !string.IsNullOrWhiteSpace(point.Text)).ToList();
-        var dates = new TextRun(entry.Dates, Plain);
-        var place = new TextRun(entry.Location, Plain);
+        var dates = new TextRun(entry.Dates, _plain);
+        var place = new TextRun(entry.Location, _plain);
         var link = WebLink(entry.Link);
 
         // The link takes whichever place on the right is free. When both are taken, it gets its own line.
@@ -110,13 +150,13 @@ public static partial class ResumeLayout
         var secondRight = hasPlace || !hasDates ? place : link;
 
         TextRun[] title = string.IsNullOrWhiteSpace(entry.Tools)
-            ? [new TextRun(entry.Title, Bold)]
-            : [new TextRun(entry.Title, Bold), new TextRun("|", Plain), new TextRun(entry.Tools, Italic)];
+            ? [new TextRun(entry.Title, _bold)]
+            : [new TextRun(entry.Title, _bold), new TextRun("|", _plain), new TextRun(entry.Tools, _italic)];
 
         List<Row> heading =
         [
             .. TwoSided(title, firstRight),
-            .. TwoSided([new TextRun(entry.Organization, Italic)], secondRight),
+            .. TwoSided([new TextRun(entry.Organization, _italic)], secondRight),
             .. hasDates && hasPlace ? Paragraph([link]) : [],
         ];
 
@@ -127,45 +167,45 @@ public static partial class ResumeLayout
         ];
     }
 
-    private static List<Row> PointRows(Point point)
+    private List<Row> PointRows(Point point)
     {
-        var rows = Paragraph([new TextRun(point.Text, Plain)], PointIndent);
-        var bullet = Place([new Word(Bullet, Plain)], Margin + BulletIndent, rows[0].Height);
+        var rows = Paragraph([new TextRun(point.Text, _plain)], PointIndent);
+        var bullet = Place([new Word(Bullet, _plain)], _margin + BulletIndent, rows[0].Height);
         rows[0] = rows[0] with { Texts = rows[0].Texts.InsertRange(0, bullet) };
         return KeepTogether(rows, withNext: false);
     }
 
     /// <summary>Text on the left, with a short text such as a date at the right margin.</summary>
-    private static List<Row> TwoSided(IEnumerable<TextRun> left, TextRun right)
+    private List<Row> TwoSided(IEnumerable<TextRun> left, TextRun right)
     {
-        var rightLines = LineBreaker.Break([right], ContentWidth);
+        var rightLines = LineBreaker.Break([right], _contentWidth);
         if (rightLines.Count == 0)
             return Paragraph(left);
 
         // Text too long to sit beside the left side goes below it instead.
         var rightWidth = LineBreaker.WidthOf(rightLines[0]);
-        if (rightLines.Count > 1 || rightWidth > ContentWidth / 2)
+        if (rightLines.Count > 1 || rightWidth > _contentWidth / 2)
             return [.. Paragraph(left), .. Paragraph([right])];
 
-        var rows = Paragraph(left, width: ContentWidth - rightWidth - SideGap);
+        var rows = Paragraph(left, width: _contentWidth - rightWidth - SideGap);
         if (rows.Count == 0)
-            rows.Add(new Row(TextSize * LineSpacing));
+            rows.Add(new Row(_textSize * _lineSpacing));
 
-        var placed = Place(rightLines[0], Margin + ContentWidth - rightWidth, rows[0].Height);
+        var placed = Place(rightLines[0], _margin + _contentWidth - rightWidth, rows[0].Height);
         rows[0] = rows[0] with { Texts = rows[0].Texts.AddRange(placed) };
         return rows;
     }
 
-    private static List<Row> Paragraph(
-        IEnumerable<TextRun> runs, double indent = 0, double? width = null, double lineSpacing = LineSpacing) =>
-        [.. LineBreaker.Break(runs, width ?? ContentWidth - indent)
-            .Select(line => TextRow(line, Margin + indent, lineSpacing))];
+    private List<Row> Paragraph(
+        IEnumerable<TextRun> runs, double indent = 0, double? width = null, double? lineSpacing = null) =>
+        [.. LineBreaker.Break(runs, width ?? _contentWidth - indent)
+            .Select(line => TextRow(line, _margin + indent, lineSpacing ?? _lineSpacing))];
 
-    private static List<Row> Centered(IEnumerable<TextRun> runs) =>
-        [.. LineBreaker.Break(runs, ContentWidth)
+    private List<Row> Centered(IEnumerable<TextRun> runs) =>
+        [.. LineBreaker.Break(runs, _contentWidth)
             .Select(WithoutLooseSeparators)
             .Where(line => line.Count > 0)
-            .Select(line => TextRow(line, (PageLayout.PageWidth - LineBreaker.WidthOf(line)) / 2, LineSpacing))];
+            .Select(line => TextRow(line, (PageLayout.PageWidth - LineBreaker.WidthOf(line)) / 2, _lineSpacing))];
 
     // A separator is only useful between two items, not where a line starts or ends.
     private static List<Word> WithoutLooseSeparators(List<Word> line) =>
@@ -216,11 +256,11 @@ public static partial class ResumeLayout
     private static List<Row> KeepTogether(List<Row> rows, bool withNext) =>
         [.. rows.Select((row, index) => row with { KeepWithNext = index < rows.Count - 1 || withNext })];
 
-    private static TextRun WebLink(string address)
+    private TextRun WebLink(string address)
     {
         var shown = ResumeFonts.RemoveInvisible(address).Trim();
         if (!WebAddress().IsMatch(shown))
-            return new TextRun(shown, Plain);
+            return new TextRun(shown, _plain);
 
         var hasProtocol = shown.StartsWith("http", StringComparison.OrdinalIgnoreCase) && shown.Contains("://");
         return hasProtocol
@@ -228,7 +268,7 @@ public static partial class ResumeLayout
             : new TextRun(shown, LinkTo("https://" + shown));
     }
 
-    private static TextStyle LinkTo(string address) => Plain with { Color = LinkColor, Link = address };
+    private TextStyle LinkTo(string address) => _plain with { Color = _linkColor, Link = address };
 
     // An address such as example.com/page, with or without http:// or https:// in front.
     [GeneratedRegex(@"^(https?://)?[\w-]+(\.[\w-]+)+", RegexOptions.IgnoreCase)]

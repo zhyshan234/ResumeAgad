@@ -5,9 +5,10 @@ namespace ResumeAgad.Tests;
 
 public class ResumeLayoutTests
 {
-    private const double Left = ResumeLayout.Margin;
-    private const double Right = PageLayout.PageWidth - ResumeLayout.Margin;
-    private const double Bottom = PageLayout.PageHeight - ResumeLayout.Margin;
+    // The margins of the original look.
+    private const double Left = 42;
+    private const double Right = PageLayout.PageWidth - Left;
+    private const double Bottom = PageLayout.PageHeight - Left;
 
     private const string LongText =
         "Planned and ran email campaigns for the online store, then compared the results each week with the sales team to choose what to test next.";
@@ -47,15 +48,21 @@ public class ResumeLayoutTests
             .GroupBy(text => text.Y)
             .Select(line => string.Join(" ", line.Select(text => text.Text))))];
 
-    private static void AssertInsideMargins(PageLayout layout)
+    private static void AssertInsideMargins(PageLayout layout, double margin = Left)
     {
         Assert.All(TextsOn(layout), text =>
         {
-            Assert.InRange(text.X, Left - 0.01, Right);
-            Assert.InRange(text.X + text.Width, Left, Right + 0.01);
-            Assert.InRange(text.Y, Left, Bottom);
+            Assert.InRange(text.X, margin - 0.01, PageLayout.PageWidth - margin);
+            Assert.InRange(text.X + text.Width, margin, PageLayout.PageWidth - margin + 0.01);
+            Assert.InRange(text.Y, margin, PageLayout.PageHeight - margin);
         });
     }
+
+    private static PageLayout LayOut(ResumeLook look, params Section[] sections) =>
+        ResumeLayout.Create(new ResumeContent(new Profile { Name = "Alex Sample" }, [.. sections]) { Look = look });
+
+    // Enough jobs for several pages.
+    private static Section ManyJobs => Jobs([.. Enumerable.Range(1, 40).Select(n => Job($"Job {n}", $"{n} {LongText}"))]);
 
     [Fact]
     public void Sample_resume_follows_the_template()
@@ -322,4 +329,104 @@ public class ResumeLayoutTests
             ["mailto:alex@example.com", "https://example.com"],
             TextsOn(layout).Select(text => text.Style.Link).OfType<string>());
     }
+
+    [Fact]
+    public void Each_part_of_the_look_is_used()
+    {
+        var resume = Data.Resumes[0];
+        var original = LayOut(resume);
+        PageLayout With(ResumeLook look) => LayOut(resume with { Look = look });
+
+        Assert.All(TextsOn(With(new() { Font = ResumeFont.Sans })), text => Assert.Equal(ResumeFont.Sans, text.Style.Font));
+        Assert.Equal(12, Find(With(new() { TextSize = 12 }), "Mar 2024 – Present").Style.Size);
+        Assert.True(TextsOn(With(new() { TextSize = 12 })).First().Style.Size > TextsOn(original).First().Style.Size);
+
+        double LastLine(LineSpacing spacing) => TextsOn(With(new() { LineSpacing = spacing })).Last().Y;
+        Assert.True(LastLine(LineSpacing.Tight) < LastLine(LineSpacing.Normal));
+        Assert.True(LastLine(LineSpacing.Normal) < With(new() { LineSpacing = LineSpacing.Roomy }).Pages.Sum(page => page.Texts[^1].Y));
+
+        Assert.Equal(32, With(new() { Margins = Margins.Narrow }).Pages[0].Rules[0].X);
+        Assert.Equal(56, With(new() { Margins = Margins.Wide }).Pages[0].Rules[0].X);
+    }
+
+    [Fact]
+    public void Heading_color_is_used_for_section_titles_their_lines_and_links_only()
+    {
+        var resume = Data.Resumes[0];
+        var page = LayOut(resume with { Look = new() { HeadingColor = HeadingColor.Maroon } }).Pages[0];
+
+        const string maroon = "#7a1f35";
+        Assert.All(page.Rules, rule => Assert.Equal(maroon, rule.Color));
+        Assert.Equal(
+            ["alex.sample@example.com", "alexsample.example.com", "SUMMARY", "EXPERIENCE", "PROJECTS", "alexsample.example.com/shop", "SKILLS", "EDUCATION", "ACHIEVEMENTS & CERTIFICATIONS"],
+            page.Texts.Where(text => text.Style.Color == maroon).Select(text => text.Text));
+    }
+
+    [Theory]
+    [MemberData(nameof(Looks.Rows), MemberType = typeof(Looks))]
+    public void Every_color_is_easy_to_read_on_white(int row)
+    {
+        var layout = LayOut(Data.Resumes[0] with { Look = Looks.All[row] });
+
+        Assert.All(TextsOn(layout), text => Assert.True(ContrastWithWhite(text.Style.Color) >= 4.5));
+    }
+
+    // The contrast ratio from the Web Content Accessibility Guidelines.
+    private static double ContrastWithWhite(string color)
+    {
+        double Light(int start)
+        {
+            var share = Convert.ToInt32(color.Substring(start, 2), 16) / 255.0;
+            return share <= 0.04045 ? share / 12.92 : Math.Pow((share + 0.055) / 1.055, 2.4);
+        }
+
+        return 1.05 / (0.2126 * Light(1) + 0.7152 * Light(3) + 0.0722 * Light(5) + 0.05);
+    }
+
+    [Theory]
+    [MemberData(nameof(Looks.Rows), MemberType = typeof(Looks))]
+    public void Lines_and_pages_break_inside_the_margins_with_every_look(int row)
+    {
+        var look = Looks.All[row];
+        var margin = ResumeLayout.MarginOf(look);
+        var word = new string('w', 300);
+        var layout = LayOut(look, ManyJobs, Paragraph(word));
+
+        AssertInsideMargins(layout, margin);
+        Assert.True(layout.Pages.Count > 1);
+
+        // Nothing is lost or put in another order.
+        Assert.Equal(
+            string.Concat(Enumerable.Range(1, 40).Select(n => $"Job {n}2024Example Co.•{n} {LongText}")).Replace(" ", ""),
+            string.Concat(TextsOn(layout).Skip(2).Select(text => text.Text)).Replace(" ", "").Replace("ABOUT" + word, ""));
+
+        // A line breaks only when the next word does not fit.
+        var right = PageLayout.PageWidth - margin;
+        var lines = TextsOn(layout).Where(text => text.X > margin + 5 && text.X < margin + 20).ToList();
+        Assert.All(lines.Zip(lines.Skip(1)).Where(pair => !pair.First.Text.EndsWith("next.")), pair =>
+        {
+            var nextWord = " " + pair.Second.Text.Split(' ')[0];
+            Assert.True(pair.First.X + pair.First.Width + ResumeFonts.Measure(nextWord, pair.First.Style) > right);
+        });
+
+        // Each job stays with the first line of its point.
+        Assert.All(layout.Pages, page => Assert.Equal(
+            page.Texts.Count(text => text.Text.StartsWith("Job ")), page.Texts.Count(text => text.Text == "•")));
+    }
+
+    [Fact]
+    public void A_tighter_look_takes_fewer_pages()
+    {
+        var pages = new[] { Looks.Tightest, new(), Looks.Roomiest }.Select(look => LayOut(look, ManyJobs).Pages.Count).ToList();
+
+        Assert.True(pages[0] < pages[1]);
+        Assert.True(pages[1] < pages[2]);
+    }
+
+    [Theory]
+    [InlineData(0, 9.5)]
+    [InlineData(500, 12)]
+    [InlineData(11, 11)]
+    public void Text_sizes_stay_readable(double size, double expected) =>
+        Assert.Equal(expected, new ResumeLook { TextSize = size }.TextSize);
 }

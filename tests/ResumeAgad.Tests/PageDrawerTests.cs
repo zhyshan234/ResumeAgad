@@ -26,7 +26,7 @@ public class PageDrawerTests
 
     private static PlacedText Text(string text, string color = Black)
     {
-        var style = new TextStyle(FontFace.Regular, 20, color);
+        var style = new TextStyle(ResumeFont.Serif, FontFace.Regular, 20, color);
         return new PlacedText(text, 100, 200, ResumeFonts.Measure(text, style), style);
     }
 
@@ -94,18 +94,23 @@ public class PageDrawerTests
         Assert.Equal(new SKRectI(50, 100, 250, 102), InkBox(bitmap));
     }
 
-    [Fact]
-    public void The_sample_resume_leaves_its_margins_white()
+    [Theory]
+    [InlineData(Margins.Narrow)]
+    [InlineData(Margins.Normal)]
+    [InlineData(Margins.Wide)]
+    public void The_sample_resume_leaves_its_margins_white(Margins margins)
     {
         var data = SampleData.Create();
-        var layout = ResumeLayout.Create(ResumeContent.From(data, data.Resumes[0]));
+        var look = new ResumeLook { Margins = margins };
+        var margin = ResumeLayout.MarginOf(look);
+        var layout = ResumeLayout.Create(ResumeContent.From(data, data.Resumes[0] with { Look = look }));
 
         using var bitmap = Draw(layout.Pages[0]);
         var ink = InkBox(bitmap);
 
-        Assert.InRange(ink.Left, ResumeLayout.Margin - 1, PageLayout.PageWidth / 2);
-        Assert.InRange(ink.Right, PageLayout.PageWidth / 2, PageLayout.PageWidth - ResumeLayout.Margin + 1);
-        Assert.InRange(ink.Top, ResumeLayout.Margin - 1, PageLayout.PageHeight / 2);
-        Assert.InRange(ink.Bottom, 0, PageLayout.PageHeight - ResumeLayout.Margin + 1);
+        Assert.InRange(ink.Left, margin - 1, PageLayout.PageWidth / 2);
+        Assert.InRange(ink.Right, PageLayout.PageWidth / 2, PageLayout.PageWidth - margin + 1);
+        Assert.InRange(ink.Top, margin - 1, PageLayout.PageHeight / 2);
+        Assert.InRange(ink.Bottom, 0, PageLayout.PageHeight - margin + 1);
     }
 }

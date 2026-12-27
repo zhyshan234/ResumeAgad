@@ -33,7 +33,7 @@ public sealed class DataStoreTests : IDisposable
     public void Everything_saved_is_loaded_again()
     {
         var data = SampleData.Create();
-        data = data with { Resumes = data.Resumes.Add(data.Resumes[0] with { Id = "r3", SectionTitles = data.Resumes[1].Wording }) };
+        data = data with { Resumes = data.Resumes.Add(data.Resumes[0] with { Id = "r3", SectionTitles = data.Resumes[1].Wording, Look = Looks.Roomiest }) };
 
         _store.Save(data);
 
@@ -198,7 +198,7 @@ public sealed class DataStoreTests : IDisposable
     }
 
     [Fact]
-    public void Information_saved_by_0_2_opens_with_everything_showing()
+    public void Information_saved_by_0_2_opens_with_everything_showing_and_its_original_look()
     {
         Directory.CreateDirectory(_folder);
         File.WriteAllText(_store.FilePath, """
@@ -230,6 +230,16 @@ public sealed class DataStoreTests : IDisposable
         Assert.Equal("(02) 5550 0142", data.Profile.Phone);
         Assert.Equivalent(data.Profile, shown.Profile, strict: true);
         Assert.Equivalent(data.Sections, shown.Sections, strict: true);
+        Assert.Equal(
+            new ResumeLook
+            {
+                Font = ResumeFont.Serif,
+                TextSize = 10.5,
+                LineSpacing = LineSpacing.Normal,
+                Margins = Margins.Normal,
+                HeadingColor = HeadingColor.Black,
+            },
+            shown.Look);
     }
 
     [Fact]
