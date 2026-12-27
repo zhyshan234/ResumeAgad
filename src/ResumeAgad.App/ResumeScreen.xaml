@@ -94,10 +94,10 @@
             <TextBlock Text="Tick what this resume should show. Anything you hide stays in My information."
                        Style="{StaticResource SoftText}" Margin="0,12,0,18" />
 
-            <Border x:Name="LinksCard" Background="{StaticResource CardBrush}" Padding="16,14,16,10" Margin="0,0,0,14">
+            <Border x:Name="TopCard" Background="{StaticResource CardBrush}" Padding="16,14,16,10" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="Links" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
-                    <ItemsControl x:Name="LinkList" Focusable="False" />
+                    <TextBlock Text="Top of the page" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                    <ItemsControl x:Name="TopList" Focusable="False" />
                 </StackPanel>
             </Border>
 

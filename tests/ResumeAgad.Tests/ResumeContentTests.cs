@@ -37,6 +37,28 @@ public class ResumeContentTests
     }
 
     [Fact]
+    public void Each_detail_can_be_hidden_on_its_own()
+    {
+        var saved = Data.Profile;
+
+        Profile Hiding(string id) => ResumeContent.From(Data, Everything.Hide(id)).Profile;
+
+        Assert.Equal(saved with { Headline = "" }, Hiding(ProfileDetail.Headline));
+        Assert.Equal(saved with { Location = "" }, Hiding(ProfileDetail.Location));
+        Assert.Equal(saved with { Phone = "" }, Hiding(ProfileDetail.Phone));
+        Assert.Equal(saved with { Email = "" }, Hiding(ProfileDetail.Email));
+    }
+
+    [Fact]
+    public void Hidden_headline_stays_hidden_when_the_resume_has_its_own()
+    {
+        var resume = Everything.Hide(ProfileDetail.Headline) with { Headline = "New headline" };
+
+        Assert.Equal("", ResumeContent.From(Data, resume).Profile.Headline);
+        Assert.Equal("New headline", ResumeContent.WithHidden(Data, resume).Profile.Headline);
+    }
+
+    [Fact]
     public void Hidden_item_can_be_shown_again()
     {
         var resume = Everything.Hide("j1b").Show("j1b");
@@ -57,13 +79,14 @@ public class ResumeContentTests
     {
         var data = Data.AddSection(new Section { Id = "empty", Kind = SectionKind.Custom });
         var resume = Everything
-            .Hide("l1").Hide("projects").Hide("j2").Hide("j1b")
+            .Hide(ProfileDetail.Phone).Hide("l1").Hide("projects").Hide("j2").Hide("j1b")
             .ReorderSections("skills")
             .ReorderItems("experience", "j3", "j2")
             .Reword("j1b", "New point");
 
         var all = ResumeContent.WithHidden(data, resume);
 
+        Assert.Equal(data.Profile.Phone, all.Profile.Phone);
         Assert.Equal(["l1", "l2"], all.Profile.Links.Select(link => link.Id));
         Assert.Equal(
             ["skills", "summary", "education", "experience", "projects", "certs", "empty"],
@@ -182,6 +205,7 @@ public class ResumeContentTests
         var entries = Data.Sections.SelectMany(s => s.Entries).ToList();
         List<string> ids =
         [
+            ProfileDetail.Headline, ProfileDetail.Location, ProfileDetail.Phone, ProfileDetail.Email,
             .. Data.Profile.Links.Select(l => l.Id),
             .. Data.Sections.Select(s => s.Id),
             .. entries.Select(e => e.Id),

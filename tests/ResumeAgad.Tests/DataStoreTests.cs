@@ -198,6 +198,41 @@ public sealed class DataStoreTests : IDisposable
     }
 
     [Fact]
+    public void Information_saved_by_0_2_opens_with_everything_showing()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(_store.FilePath, """
+            {
+              "Version": 2,
+              "Profile": {
+                "Name": "Alex Sample",
+                "Headline": "Digital Marketing Specialist",
+                "Location": "Quezon City, Philippines",
+                "Phone": "(02) 5550 0142",
+                "Email": "alex.sample@example.com",
+                "Links": [{ "Id": "l1", "Label": "Portfolio", "Url": "alexsample.example.com" }]
+              },
+              "Sections": [
+                { "Id": "summary", "Kind": "Text", "Title": "Summary", "IsOn": true, "Text": "Digital marketer", "Entries": [] }
+              ],
+              "Resumes": [
+                {
+                  "Id": "first", "Name": "My first resume", "JobPosting": "", "HiddenIds": [], "SectionOrder": [],
+                  "ItemOrder": {}, "Headline": null, "SectionTitles": {}, "Wording": {}
+                }
+              ]
+            }
+            """);
+
+        var data = Assert.IsType<LoadResult.Loaded>(_store.Load()).Data;
+        var shown = ResumeContent.From(data, Assert.Single(data.Resumes));
+
+        Assert.Equal("(02) 5550 0142", data.Profile.Phone);
+        Assert.Equivalent(data.Profile, shown.Profile, strict: true);
+        Assert.Equivalent(data.Sections, shown.Sections, strict: true);
+    }
+
+    [Fact]
     public void The_file_says_which_version_saved_it()
     {
         _store.Save(new SavedData { Version = 0 });

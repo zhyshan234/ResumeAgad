@@ -9,7 +9,7 @@ public record Resume
     public string Name { get; init; } = "";
     public string JobPosting { get; init; } = "";
 
-    /// <summary>IDs of the links, sections, entries and points this resume leaves out.</summary>
+    /// <summary>IDs of the profile details, links, sections, entries and points this resume leaves out.</summary>
     public ImmutableHashSet<string> HiddenIds { get; init; } = [];
 
     public ImmutableList<string> SectionOrder { get; init; } = [];

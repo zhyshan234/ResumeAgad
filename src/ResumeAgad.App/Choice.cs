@@ -7,13 +7,28 @@ namespace ResumeAgad.App;
 
 public enum ChoiceLevel { Section, Item, Point }
 
-/// <summary>A link, section, entry or point that the resume can show or hide.</summary>
-/// <param name="Level">How far in it is. Links and entries are items.</param>
+/// <summary>A profile detail, link, section, entry or point that the resume can show or hide.</summary>
+/// <param name="Level">How far in it is. Details, links and entries are items.</param>
 /// <param name="Detail">Tells apart choices with the same name, such as two jobs with one title.</param>
 /// <param name="Parts">What is inside it, such as the points of a job.</param>
 public record Choosable(string Id, ChoiceLevel Level, string Name, string Detail, IReadOnlyList<Choosable> Parts)
 {
-    public static Choosable From(ProfileLink link) =>
+    /// <summary>The details and links under the name, in the order the resume shows them.</summary>
+    public static IReadOnlyList<Choosable> From(Profile profile)
+    {
+        Choosable[] details =
+        [
+            new(ProfileDetail.Headline, ChoiceLevel.Item, "Headline", profile.Headline, []),
+            new(ProfileDetail.Location, ChoiceLevel.Item, "Location", profile.Location, []),
+            new(ProfileDetail.Phone, ChoiceLevel.Item, "Phone", profile.Phone, []),
+            new(ProfileDetail.Email, ChoiceLevel.Item, "Email", profile.Email, []),
+        ];
+
+        // The resume leaves out details that are still blank, so there is nothing to choose.
+        return [.. details.Where(detail => !string.IsNullOrWhiteSpace(detail.Detail)), .. profile.Links.Select(From)];
+    }
+
+    private static Choosable From(ProfileLink link) =>
         new(
             link.Id,
             ChoiceLevel.Item,
