@@ -86,6 +86,23 @@
                                     <DataTemplate DataType="{x:Type local:SectionsPart}">
                                         <local:SectionsForm />
                                     </DataTemplate>
+
+                                    <DataTemplate DataType="{x:Type local:BackupPart}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}"
+                                                       AutomationProperties.HeadingLevel="Level2" />
+                                            <TextBlock Text="Your information is kept only on this PC. Save a backup file somewhere else, such as a USB drive, in case you lose this PC or move to another one."
+                                                       Style="{StaticResource SoftText}" />
+                                            <TextBlock Text="Anyone who can open the file can read your information, so keep it private."
+                                                       Style="{StaticResource SoftText}" Margin="0,8,0,12" />
+                                            <Button Content="Save a _backup" Click="BackUp_Click"
+                                                    Style="{StaticResource SecondButton}" HorizontalAlignment="Left" />
+                                            <TextBlock Text="Restoring a backup replaces all the information you have here."
+                                                       Style="{StaticResource SoftText}" Margin="0,24,0,12" />
+                                            <Button Content="_Restore a backup" Click="Restore_Click"
+                                                    Style="{StaticResource SecondButton}" HorizontalAlignment="Left" />
+                                        </StackPanel>
+                                    </DataTemplate>
                                 </ContentControl.Resources>
                             </ContentControl>
                         </Border>

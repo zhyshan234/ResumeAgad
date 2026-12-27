@@ -90,8 +90,9 @@ public sealed class DataStoreTests : IDisposable
     [InlineData("{}")]
     [InlineData("""{ "Version": "one" }""")]
     [InlineData("""{ "Version": 1.5 }""")]
-    [InlineData("""{ "Version": 1, "Profile": null }""")]
-    [InlineData("""{ "Version": 1, "Sections": [{ "Title": "No ID" }] }""")]
+    [InlineData("""{ "Version": 1 }""")]
+    [InlineData("""{ "Version": 1, "Profile": null, "Sections": [], "Resumes": [] }""")]
+    [InlineData("""{ "Version": 1, "Profile": {}, "Sections": [{ "Title": "No ID" }], "Resumes": [] }""")]
     public void A_damaged_file_offers_the_save_before_it(string damagedText)
     {
         _store.Save(PersonNamed("First"));
@@ -191,7 +192,7 @@ public sealed class DataStoreTests : IDisposable
     public void Sections_saved_before_they_could_be_turned_off_are_on()
     {
         Directory.CreateDirectory(_folder);
-        File.WriteAllText(_store.FilePath, """{ "Version": 1, "Sections": [{ "Id": "skills", "Kind": "Skills" }] }""");
+        File.WriteAllText(_store.FilePath, """{ "Version": 1, "Profile": {}, "Sections": [{ "Id": "skills", "Kind": "Skills" }], "Resumes": [] }""");
 
         Assert.True(Assert.Single(Assert.IsType<LoadResult.Loaded>(_store.Load()).Data.Sections).IsOn);
     }

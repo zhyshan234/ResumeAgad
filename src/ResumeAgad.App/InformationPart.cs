@@ -85,6 +85,12 @@ public class LinkForm(ProfileLink saved, ChangeSaved<ProfileLink> change)
     public void Show(ProfileLink saved) => Fields.Show(Texts, saved);
 }
 
+/// <summary>Where the user saves a backup of their information, or restores one.</summary>
+public class BackupPart : InformationPart
+{
+    public override string Title => "Backup";
+}
+
 /// <summary>A section that is one paragraph, such as a summary.</summary>
 public class TextPart : SectionPart
 {

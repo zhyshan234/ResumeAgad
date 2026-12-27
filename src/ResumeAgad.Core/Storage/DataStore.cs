@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace ResumeAgad.Core.Storage;
 
 /// <summary>
@@ -12,13 +9,6 @@ public class DataStore(string folder)
     // The last save from each of this many earlier days is kept.
     private const int DailyCopies = 10;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        RespectNullableAnnotations = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
-
     private readonly string _copiesFolder = Path.Combine(folder, "copies");
 
     public static string DefaultFolder => Path.Combine(
@@ -29,7 +19,7 @@ public class DataStore(string folder)
     public LoadResult Load()
     {
         if (File.Exists(FilePath))
-            return Read(FilePath) ?? new LoadResult.Damaged(FindNewestCopy());
+            return DataFile.Read(FilePath) ?? new LoadResult.Damaged(FindNewestCopy());
 
         return FindNewestCopy() is { } copy ? new LoadResult.Damaged(copy) : new LoadResult.NothingSaved();
     }
@@ -39,21 +29,13 @@ public class DataStore(string folder)
         Directory.CreateDirectory(folder);
 
         // A damaged file is not copied, so it cannot replace a good copy.
-        var current = File.Exists(FilePath) ? Read(FilePath) : null;
+        var current = File.Exists(FilePath) ? DataFile.Read(FilePath) : null;
         if (current is LoadResult.FromNewerVersion)
             throw new InvalidOperationException("A newer version of the app saved the file, so it must not be replaced.");
         if (current is LoadResult.Loaded)
             KeepCopies();
 
-        // The new file is written in full before it takes the old one's place, so a failure leaves the old one whole.
-        var unfinishedPath = FilePath + ".tmp";
-        using (var file = File.Create(unfinishedPath))
-        {
-            JsonSerializer.Serialize(file, data with { Version = SavedData.CurrentVersion }, JsonOptions);
-            file.Flush(flushToDisk: true);
-        }
-
-        File.Move(unfinishedPath, FilePath, overwrite: true);
+        DataFile.Write(FilePath, data);
     }
 
     /// <summary>Renames a damaged file, so that a new one can be saved and nothing in the old one is lost.</summary>
@@ -63,28 +45,6 @@ public class DataStore(string folder)
             File.Move(FilePath, Path.Combine(folder, $"damaged-{DateTime.Now:yyyy-MM-dd-HHmmss}.json"), overwrite: true);
     }
 
-    // Null means the file is damaged.
-    private static LoadResult? Read(string path)
-    {
-        try
-        {
-            using var file = File.OpenRead(path);
-            using var json = JsonDocument.Parse(file);
-
-            // The version comes first, because the rest of a newer file may have a shape this version does not know.
-            var version = json.RootElement.GetProperty(nameof(SavedData.Version)).GetInt32();
-            if (version > SavedData.CurrentVersion)
-                return new LoadResult.FromNewerVersion();
-
-            return json.Deserialize<SavedData>(JsonOptions) is { } data ? new LoadResult.Loaded(data) : null;
-        }
-        catch (Exception error) when (
-            error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
-        {
-            return null;
-        }
-    }
-
     private SavedCopy? FindNewestCopy()
     {
         if (!Directory.Exists(_copiesFolder))
@@ -92,7 +52,7 @@ public class DataStore(string folder)
 
         return Directory.GetFiles(_copiesFolder, "*.json")
             .OrderByDescending(File.GetLastWriteTime)
-            .Select(path => Read(path) is LoadResult.Loaded loaded
+            .Select(path => DataFile.Read(path) is LoadResult.Loaded loaded
                 ? new SavedCopy(loaded.Data, File.GetLastWriteTime(path))
                 : null)
             .FirstOrDefault(copy => copy is not null);
