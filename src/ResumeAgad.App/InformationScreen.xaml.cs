@@ -21,8 +21,14 @@ public partial class InformationScreen : UserControl
 
     public InformationScreen() => InitializeComponent();
 
-    public void Open(EditSession session)
+    public event Action? ExampleChosen;
+
+    public void Open(EditSession session, bool isExample)
     {
+        ExampleButton.Visibility = isExample ? Visibility.Collapsed : Visibility.Visible;
+        SideMenu.SelectedIndex = 0;
+        FormSide.ScrollToTop();
+
         _sections = new SectionsPart(session);
 
         // The menu leaves out sections that are off, and follows them as they are turned on and off.
@@ -33,6 +39,14 @@ public partial class InformationScreen : UserControl
             LiveFilteringProperties = { nameof(InformationPart.IsInMenu) },
         };
         PartMenu.SelectedIndex = 0;
+    }
+
+    /// <summary>Puts the cursor in the first box of the form.</summary>
+    public void FocusForm()
+    {
+        // The boxes do not exist until the form is laid out.
+        UpdateLayout();
+        PartForm.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     /// <summary>Shows the information after undo or redo, and opens the part where something changed.</summary>
@@ -58,8 +72,12 @@ public partial class InformationScreen : UserControl
     public void ShowPreview(PageLayout layout)
     {
         PageList.ItemsSource = layout.Pages;
-        PageCount.Text = layout.Pages.Count == 1 ? "1 page" : $"{layout.Pages.Count} pages";
+        PageCount.Text = layout.IsBlank ? "What you enter shows here as you type."
+            : layout.Pages.Count == 1 ? "1 page"
+            : $"{layout.Pages.Count} pages";
     }
+
+    private void Example_Click(object sender, RoutedEventArgs e) => ExampleChosen?.Invoke();
 
     private void Screen_SizeChanged(object sender, SizeChangedEventArgs e) => ShowSides();
 

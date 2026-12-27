@@ -63,7 +63,7 @@
                         </ListBox>
 
                         <Border Background="{StaticResource CardBrush}" Padding="16" VerticalAlignment="Top">
-                            <ContentControl Content="{Binding SelectedItem, ElementName=PartMenu}" Focusable="False">
+                            <ContentControl x:Name="PartForm" Content="{Binding SelectedItem, ElementName=PartMenu}" Focusable="False">
                                 <ContentControl.Resources>
                                     <DataTemplate DataType="{x:Type local:PersonalPart}">
                                         <local:PersonalForm />
@@ -90,6 +90,9 @@
                             </ContentControl>
                         </Border>
                     </DockPanel>
+
+                    <Button x:Name="ExampleButton" Content="Look at an example" Click="Example_Click"
+                            Style="{StaticResource SecondButton}" HorizontalAlignment="Left" Margin="0,24,0,0" />
                 </StackPanel>
             </ScrollViewer>
 
