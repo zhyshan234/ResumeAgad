@@ -15,6 +15,12 @@ public class TextField(string label, string text, Action<string> change) : INoti
     /// <summary>False for text the resume leaves out, so its characters do not matter.</summary>
     public bool IsOnResume { get; init; } = true;
 
+    /// <summary>True for a sentence or more, which gets a taller box that grows with the text.</summary>
+    public bool IsLong { get; init; }
+
+    /// <summary>False when a title above the box already says what it is for. Screen readers still read the label.</summary>
+    public bool ShowsLabel { get; init; } = true;
+
     public string Text
     {
         get => _text;

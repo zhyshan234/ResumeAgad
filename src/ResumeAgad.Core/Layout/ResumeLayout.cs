@@ -55,17 +55,22 @@ public static partial class ResumeLayout
         return SpaceAbove(1, Centered(runs));
     }
 
-    private static IEnumerable<Row> SectionRows(Section section) =>
-    [
-        .. SectionTitleRows(section.Title),
-        .. section.Kind switch
-        {
-            SectionKind.Text => Paragraph([new TextRun(section.Text, Plain)]),
-            SectionKind.Skills => section.Entries.SelectMany(SkillRows),
-            _ => section.Entries.SelectMany((entry, index) =>
-                SpaceAbove(index == 0 ? 0 : TextSize * 0.45, EntryRows(entry))),
-        },
-    ];
+    private static IEnumerable<Row> SectionRows(Section section)
+    {
+        List<Row> rows =
+        [
+            .. section.Kind switch
+            {
+                SectionKind.Text => Paragraph([new TextRun(section.Text, Plain)]),
+                SectionKind.Skills => section.Entries.SelectMany(SkillRows),
+                _ => section.Entries.SelectMany((entry, index) =>
+                    SpaceAbove(index == 0 ? 0 : TextSize * 0.45, EntryRows(entry))),
+            },
+        ];
+
+        // Entries that are still blank should not leave a title with nothing under it.
+        return rows.Count == 0 ? [] : [.. SectionTitleRows(section.Title), .. rows];
+    }
 
     private static IEnumerable<Row> SectionTitleRows(string title)
     {

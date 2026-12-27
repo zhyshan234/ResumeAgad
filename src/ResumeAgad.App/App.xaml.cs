@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using ResumeAgad.Core;
 using ResumeAgad.Core.Storage;
 
@@ -7,6 +8,8 @@ namespace ResumeAgad.App;
 
 public partial class App : Application
 {
+    private static readonly char[] LineBreaks = ['\r', '\n'];
+
     // Lets the installer see that the app is open. The name must match AppMutex in installer/ResumeAgad.iss.
     private readonly Mutex _running;
     private readonly bool _isOnlyOne;
@@ -18,6 +21,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        EventManager.RegisterClassHandler(typeof(TextBox), DataObject.PastingEvent, new DataObjectPastingEventHandler(JoinPastedLines));
 
         // Two open windows would each save over the other's changes.
         if (!_isOnlyOne)
@@ -33,6 +37,13 @@ public partial class App : Application
             new MainWindow(new EditSession(_store, data)).Show();
         else
             Shutdown();
+    }
+
+    // A box without line breaks would keep only the first line, and lose the rest of a sentence copied from a PDF.
+    private static void JoinPastedLines(object sender, DataObjectPastingEventArgs e)
+    {
+        if (e.DataObject.GetData(DataFormats.UnicodeText) is string text)
+            e.DataObject = new DataObject(DataFormats.UnicodeText, string.Join(' ', text.Split(LineBreaks, StringSplitOptions.RemoveEmptyEntries)));
     }
 
     // Null means the app should close, and the message shown has said why.

@@ -153,6 +153,82 @@
         </Style.Triggers>
     </Style>
 
+    <!-- A small square button. Its content is one of the arrow shapes below. -->
+    <Style x:Key="IconButton" TargetType="Button">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource OuterFocusOutline}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource TealBrush}" BorderThickness="2">
+                        <Path Data="{TemplateBinding Content}" Stroke="{TemplateBinding Foreground}" StrokeThickness="2.5"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource TealBrush}" />
+                <Setter Property="Foreground" Value="White" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.35" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Geometry x:Key="UpArrow">M6,14 V0 M0,6 L6,0 12,6</Geometry>
+    <Geometry x:Key="DownArrow">M6,0 V14 M0,8 L6,14 12,8</Geometry>
+
+    <!-- A box that opens to show its content. Screen readers need the name HeaderSite to say whether it is open. -->
+    <Style x:Key="OpeningBox" TargetType="Expander">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="2">
+                        <StackPanel>
+                            <ToggleButton x:Name="HeaderSite" Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          FocusVisualStyle="{StaticResource OuterFocusOutline}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Face" Background="{StaticResource CardBrush}" Padding="12,8">
+                                            <DockPanel>
+                                                <Path x:Name="Arrow" DockPanel.Dock="Right" Data="M0,0 L6,6 12,0"
+                                                      Stroke="{StaticResource InkBrush}" StrokeThickness="2.5"
+                                                      VerticalAlignment="Center" Margin="12,0,0,0" />
+                                                <ContentPresenter VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Face" Property="Background" Value="{StaticResource HoverBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Arrow" Property="Data" Value="M0,6 L6,0 12,6" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="Inside" Margin="12,0,12,12" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Inside" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="TypingBox" TargetType="TextBox">
         <Setter Property="MinHeight" Value="44" />
         <Setter Property="Padding" Value="8,0" />
@@ -179,13 +255,22 @@
     <!-- How every TextField looks: its label, the box, and a warning when the resume cannot show what was typed. -->
     <DataTemplate DataType="{x:Type local:TextField}">
         <StackPanel Margin="0,12,0,0">
-            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Style="{StaticResource SoftText}" Margin="0,0,0,4" />
-            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TypingBox}"
+            <TextBlock x:Name="LabelText" Text="{Binding Label}" FontWeight="SemiBold" Style="{StaticResource SoftText}" Margin="0,0,0,4" />
+            <TextBox x:Name="Box" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TypingBox}"
                      AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Warning}" />
             <TextBlock x:Name="WarningText" Text="{Binding Warning}" Foreground="{StaticResource AlertBrush}"
                        FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
         <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding ShowsLabel}" Value="False">
+                <Setter TargetName="LabelText" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsLong}" Value="True">
+                <Setter TargetName="Box" Property="TextWrapping" Value="Wrap" />
+                <Setter TargetName="Box" Property="MinHeight" Value="64" />
+                <Setter TargetName="Box" Property="Padding" Value="8,9" />
+                <Setter TargetName="Box" Property="VerticalContentAlignment" Value="Top" />
+            </DataTrigger>
             <DataTrigger Binding="{Binding Warning}" Value="">
                 <Setter TargetName="WarningText" Property="Visibility" Value="Collapsed" />
             </DataTrigger>

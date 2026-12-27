@@ -1,0 +1,79 @@
+<UserControl x:Class="ResumeAgad.App.EntriesForm"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ResumeAgad.App"
+             Focusable="False">
+
+    <StackPanel>
+        <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+        <TextBlock Text="Nothing here yet.">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource SoftText}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Entries.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <ItemsControl x:Name="EntryList" ItemsSource="{Binding Entries}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:EntryForm}">
+                    <Expander Header="{Binding}" IsExpanded="{Binding IsOpen}" Style="{StaticResource OpeningBox}"
+                              Focusable="False" Margin="0,12,0,0" AutomationProperties.Name="{Binding Name}">
+                        <Expander.HeaderTemplate>
+                            <DataTemplate DataType="{x:Type local:EntryForm}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="Detail" Text="{Binding Fields[1].Text}" Style="{StaticResource SoftText}" />
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Fields[1].Text}" Value="">
+                                        <Setter TargetName="Detail" Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </Expander.HeaderTemplate>
+
+                        <StackPanel>
+                            <ItemsControl x:Name="FieldList" ItemsSource="{Binding Fields}" Focusable="False" />
+
+                            <StackPanel x:Name="PointsPanel">
+                                <TextBlock Text="{Binding Kind.PointsTitle}" Style="{StaticResource TitleText}" FontSize="20"
+                                           Margin="0,20,0,0" AutomationProperties.HeadingLevel="Level3" />
+                                <TextBlock Text="Save every point you might use." Style="{StaticResource SoftText}" />
+                                <ItemsControl x:Name="PointList" ItemsSource="{Binding Points}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:PointForm}">
+                                            <StackPanel>
+                                                <ContentControl Content="{Binding Field}" Focusable="False" />
+                                                <local:ItemButtons x:Name="Buttons" Margin="0,6,0,4" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="Add a point" Click="AddPoint_Click" Tag="{Binding ElementName=PointList}"
+                                        Style="{StaticResource SecondButton}" HorizontalAlignment="Left" Margin="0,14,0,0" />
+                            </StackPanel>
+
+                            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,12,0,0">
+                                <local:ItemButtons x:Name="Buttons" />
+                            </Border>
+                        </StackPanel>
+                    </Expander>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Kind.PointsTitle}" Value="{x:Null}">
+                            <Setter TargetName="PointsPanel" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button Content="{Binding Kind.AddText}" Click="AddEntry_Click" Style="{StaticResource SecondButton}"
+                HorizontalAlignment="Left" Margin="0,14,0,0" />
+    </StackPanel>
+</UserControl>
