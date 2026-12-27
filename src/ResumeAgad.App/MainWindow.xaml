@@ -5,20 +5,31 @@
         Title="ResumeAgad" Width="1200" Height="680" MinWidth="400" MinHeight="300"
         Background="{StaticResource DeskBrush}" Foreground="{StaticResource InkBrush}"
         FontFamily="{StaticResource TextFont}" FontSize="16"
-        UseLayoutRounding="True">
+        UseLayoutRounding="True" SizeChanged="Window_SizeChanged">
 
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,10">
             <DockPanel>
                 <Image DockPanel.Dock="Left" Source="{StaticResource Logo}" Width="40" Height="40" />
-                <TextBlock DockPanel.Dock="Left" Text="RESUMEAGAD" Style="{StaticResource TitleText}"
+                <TextBlock x:Name="AppName" DockPanel.Dock="Left" Text="RESUMEAGAD" Style="{StaticResource TitleText}"
                            AutomationProperties.Name="ResumeAgad" VerticalAlignment="Center" Margin="10,0,16,0" />
                 <Button DockPanel.Dock="Right" Content="_Save as PDF" Click="SaveAsPdf_Click"
                         Style="{StaticResource MainButton}" />
                 <TextBlock x:Name="SavedMessage" Foreground="{StaticResource SoftInkBrush}" FontWeight="SemiBold"
                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
                            TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="NotSavedMessage" DockPanel.Dock="Top" Background="{StaticResource AlertBrush}" Padding="24,10"
+                Visibility="Collapsed">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="_Try again" Click="TryAgain_Click"
+                        Style="{StaticResource SecondButton}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                <TextBlock x:Name="NotSavedText" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap"
+                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"
+                           Text="Your latest changes are not saved. What you typed is still here, and ResumeAgad keeps trying. Leave it open, and check that your disk is not full." />
             </DockPanel>
         </Border>
 

@@ -62,24 +62,33 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
 
-                        <!-- The forms go here. Until then, it shows what is saved. -->
-                        <Border Background="{StaticResource CardBrush}" Padding="16" VerticalAlignment="Top"
-                                DataContext="{Binding SelectedItem, ElementName=PartMenu}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}"
-                                           AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Text="You cannot change this here yet." Style="{StaticResource SoftText}" />
-                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,14,0,0">
-                                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
+                        <Border Background="{StaticResource CardBrush}" Padding="16" VerticalAlignment="Top">
+                            <ContentControl Content="{Binding SelectedItem, ElementName=PartMenu}" Focusable="False">
+                                <ContentControl.Resources>
+                                    <DataTemplate DataType="{x:Type local:PersonalPart}">
+                                        <local:PersonalForm />
+                                    </DataTemplate>
+
+                                    <!-- The other forms go here. Until then, it shows what is saved. -->
+                                    <DataTemplate DataType="{x:Type local:SectionPart}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}"
+                                                       AutomationProperties.HeadingLevel="Level2" />
+                                            <TextBlock Text="You cannot change this here yet." Style="{StaticResource SoftText}" />
+                                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,14,0,0">
+                                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ContentControl.Resources>
+                            </ContentControl>
                         </Border>
                     </DockPanel>
                 </StackPanel>

@@ -1,0 +1,32 @@
+<UserControl x:Class="ResumeAgad.App.PersonalForm"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ResumeAgad.App"
+             Focusable="False">
+
+    <StackPanel>
+        <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+        <ItemsControl ItemsSource="{Binding Fields}" Focusable="False" />
+
+        <TextBlock Text="Links" Style="{StaticResource TitleText}" Margin="0,24,0,0"
+                   AutomationProperties.HeadingLevel="Level3" />
+        <TextBlock Text="The resume shows the web address. The name is only for you."
+                   Style="{StaticResource SoftText}" />
+        <ItemsControl x:Name="LinkList" ItemsSource="{Binding Links}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:LinkForm}">
+                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,14">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding Fields}" Focusable="False" />
+                            <Button Content="Delete link" Click="DeleteLink_Click" Style="{StaticResource SecondButton}"
+                                    HorizontalAlignment="Left" Margin="0,10,0,0"
+                                    AutomationProperties.HelpText="{Binding Fields[0].Text}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="AddLinkButton" Content="Add a link" Click="AddLink_Click" Style="{StaticResource SecondButton}"
+                HorizontalAlignment="Left" Margin="0,14,0,0" />
+    </StackPanel>
+</UserControl>

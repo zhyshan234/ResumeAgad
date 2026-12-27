@@ -8,16 +8,29 @@ namespace ResumeAgad.App;
 public partial class App : Application
 {
     // Lets the installer see that the app is open. The name must match AppMutex in installer/ResumeAgad.iss.
-    private readonly Mutex _running = new(initiallyOwned: false, "ResumeAgad.Running");
+    private readonly Mutex _running;
+    private readonly bool _isOnlyOne;
 
     private readonly DataStore _store = new(DataStore.DefaultFolder);
+
+    public App() => _running = new Mutex(initiallyOwned: false, "ResumeAgad.Running", out _isOnlyOne);
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        if (OpenSavedData() is { } data)
-            new MainWindow(data).Show();
+        // Two open windows would each save over the other's changes.
+        if (!_isOnlyOne)
+        {
+            MessageBox.Show(
+                "ResumeAgad is already open. Use the window that is open, so your changes stay in one place.",
+                "ResumeAgad is already open",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            Shutdown();
+        }
+        else if (OpenSavedData() is { } data)
+            new MainWindow(new EditSession(_store, data)).Show();
         else
             Shutdown();
     }

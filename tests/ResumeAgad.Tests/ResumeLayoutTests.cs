@@ -269,4 +269,22 @@ public class ResumeLayoutTests
         Assert.Equal(text, string.Join(" ", TextsOn(layout).SkipWhile(t => t.Text != "•").Skip(1).Select(t => t.Text)));
         AssertInsideMargins(layout);
     }
+
+    [Fact]
+    public void Invisible_characters_are_left_out_of_the_text_and_the_links()
+    {
+        var profile = new Profile
+        {
+            Phone = "\u202A(02) 5550 0142\u202C",
+            Email = "alex@example.com\u200B",
+            Links = [new ProfileLink { Id = "l1", Url = "\u200Eexample.com" }],
+        };
+
+        var layout = ResumeLayout.Create(new ResumeContent(profile, []));
+
+        Assert.Equal(["(02) 5550 0142 • alex@example.com • example.com"], LinesOf(layout));
+        Assert.Equal(
+            ["mailto:alex@example.com", "https://example.com"],
+            TextsOn(layout).Select(text => text.Style.Link).OfType<string>());
+    }
 }

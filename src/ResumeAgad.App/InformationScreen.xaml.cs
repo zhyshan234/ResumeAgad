@@ -1,11 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
-using ResumeAgad.Core;
 using ResumeAgad.Core.Layout;
+using ResumeAgad.Core.Storage;
 
 namespace ResumeAgad.App;
 
-/// <summary>Shows the saved information one part at a time, beside a preview of all of it.</summary>
+/// <summary>Shows the information one part at a time, beside a preview of all of it.</summary>
 public partial class InformationScreen : UserControl
 {
     private const double WidthForBothSides = 860;
@@ -16,11 +16,14 @@ public partial class InformationScreen : UserControl
 
     public InformationScreen() => InitializeComponent();
 
-    public void Show(SavedData data, PageLayout layout)
+    public void Open(EditSession session)
     {
-        PartMenu.ItemsSource = InformationPart.AllIn(data);
+        PartMenu.ItemsSource = InformationPart.AllIn(session);
         PartMenu.SelectedIndex = 0;
+    }
 
+    public void ShowPreview(PageLayout layout)
+    {
         PageList.ItemsSource = layout.Pages;
         PageCount.Text = layout.Pages.Count == 1 ? "1 page" : $"{layout.Pages.Count} pages";
     }
