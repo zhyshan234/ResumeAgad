@@ -82,6 +82,10 @@
                                     <DataTemplate DataType="{x:Type local:EntriesPart}">
                                         <local:EntriesForm />
                                     </DataTemplate>
+
+                                    <DataTemplate DataType="{x:Type local:SectionsPart}">
+                                        <local:SectionsForm />
+                                    </DataTemplate>
                                 </ContentControl.Resources>
                             </ContentControl>
                         </Border>
@@ -95,7 +99,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" IsTabStop="True"
                               FocusVisualStyle="{StaticResource FocusOutline}" AutomationProperties.Name="Resume preview">
                     <StackPanel Margin="24,22,24,0">
-                        <TextBlock Text="Everything you have saved" Style="{StaticResource TitleText}"
+                        <TextBlock Text="Everything in the sections you use" Style="{StaticResource TitleText}"
                                    AutomationProperties.HeadingLevel="Level2" />
                         <TextBlock x:Name="PageCount" Margin="0,0,0,16" />
                         <ItemsControl x:Name="PageList" Focusable="False">

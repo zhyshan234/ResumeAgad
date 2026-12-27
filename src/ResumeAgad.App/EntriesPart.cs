@@ -4,15 +4,10 @@ using ResumeAgad.Core.Storage;
 namespace ResumeAgad.App;
 
 /// <summary>A section made of entries, such as jobs, projects or skill groups.</summary>
-public class EntriesPart : InformationPart
+public class EntriesPart : SectionPart
 {
-    private readonly EditSession _session;
-    private readonly string _id;
-
-    public EntriesPart(EditSession session, Section saved) : base(saved.Title)
+    public EntriesPart(EditSession session, Section saved) : base(session, saved)
     {
-        _session = session;
-        _id = saved.Id;
         Kind = EntryKind.For(saved.Kind);
         Entries = new ItemList(
             saved.Entries.Select(FormFor),
@@ -39,8 +34,6 @@ public class EntriesPart : InformationPart
 
     private EntryForm FormFor(Entry saved) =>
         new(Kind, saved, change => Change(section => section.ChangeEntry(saved.Id, change)));
-
-    private void Change(Func<Section, Section> change) => _session.ChangeSection(_id, change);
 }
 
 /// <summary>One job, project or other entry, with its points.</summary>

@@ -11,7 +11,8 @@ public record ResumeContent(Profile Profile, ImmutableList<Section> Sections)
             Links = data.Profile.Links.RemoveAll(link => resume.HiddenIds.Contains(link.Id)),
         };
 
-        var sections = Arrange(data.Sections, section => section.Id, resume.SectionOrder, resume.HiddenIds)
+        var available = data.Sections.RemoveAll(section => !section.IsOn);
+        var sections = Arrange(available, section => section.Id, resume.SectionOrder, resume.HiddenIds)
             .Select(section => Apply(section, resume))
             .Where(section => section.Text != "" || section.Entries.Count > 0);
 

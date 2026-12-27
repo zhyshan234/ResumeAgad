@@ -188,6 +188,15 @@ public sealed class DataStoreTests : IDisposable
     }
 
     [Fact]
+    public void Sections_saved_before_they_could_be_turned_off_are_on()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(_store.FilePath, """{ "Version": 1, "Sections": [{ "Id": "skills", "Kind": "Skills" }] }""");
+
+        Assert.True(Assert.Single(Assert.IsType<LoadResult.Loaded>(_store.Load()).Data.Sections).IsOn);
+    }
+
+    [Fact]
     public void The_file_says_which_version_saved_it()
     {
         _store.Save(new SavedData { Version = 0 });
