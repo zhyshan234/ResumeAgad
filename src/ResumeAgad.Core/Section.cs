@@ -8,6 +8,9 @@ public record Section
     public required SectionKind Kind { get; init; }
     public string Title { get; init; } = "";
 
+    /// <summary>Whether resumes can use this section. Turning it off keeps everything in it.</summary>
+    public bool IsOn { get; init; } = true;
+
     /// <summary>The paragraph in a text section, such as a summary.</summary>
     public string Text { get; init; } = "";
 

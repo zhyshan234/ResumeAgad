@@ -157,6 +157,33 @@ public sealed class EditSessionTests : IDisposable
     }
 
     [Fact]
+    public void Turning_a_section_off_and_on_again_keeps_its_information()
+    {
+        var before = _session.Data.Sections.Single(section => section.Id == "experience");
+        Assert.True(before.IsOn);
+
+        _session.ChangeSection("experience", section => section with { IsOn = false });
+        Assert.Equivalent(before with { IsOn = false }, Saved("experience"), strict: true);
+
+        _session.ChangeSection("experience", section => section with { IsOn = true });
+        Assert.Equivalent(before, Saved("experience"), strict: true);
+    }
+
+    [Fact]
+    public void Own_sections_can_be_added_renamed_and_deleted()
+    {
+        _session.AddSection(new Section { Id = "new", Kind = SectionKind.Custom });
+        _session.ChangeSection("new", section => section
+            .AddEntry(new Entry { Id = "v1", Title = "Tutor" }) with { Title = "Volunteer work" });
+        Assert.Equal("Volunteer work", Saved("new").Title);
+        Assert.Equal("Tutor", Assert.Single(Saved("new").Entries).Title);
+
+        _session.DeleteSection("new");
+        Assert.True(_session.TrySave());
+        Assert.Equivalent(SampleData.Create().Sections, Loaded().Sections, strict: true);
+    }
+
+    [Fact]
     public void Deleting_something_a_resume_uses_leaves_the_resume_working()
     {
         _session.ChangeSection("experience", section => section

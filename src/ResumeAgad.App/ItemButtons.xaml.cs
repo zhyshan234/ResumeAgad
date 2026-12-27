@@ -32,7 +32,7 @@ public partial class ItemButtons : UserControl
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (Item.DeleteQuestion is { } question && !IsSure(question))
+        if (Item.DeleteQuestion is { } question && !IsSure(this, question, Item.DeleteText))
             return;
 
         var list = FindList();
@@ -53,10 +53,11 @@ public partial class ItemButtons : UserControl
         }
     }
 
-    private bool IsSure(string question) => MessageBox.Show(
-        Window.GetWindow(this)!,
+    /// <summary>Asks before deleting something. No is the choice that Enter picks.</summary>
+    public static bool IsSure(DependencyObject askedFrom, string question, string title) => MessageBox.Show(
+        Window.GetWindow(askedFrom)!,
         question,
-        Item.DeleteText,
+        title,
         MessageBoxButton.YesNo,
         MessageBoxImage.Warning,
         MessageBoxResult.No) == MessageBoxResult.Yes;

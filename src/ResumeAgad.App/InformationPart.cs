@@ -1,22 +1,23 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using ResumeAgad.Core;
 using ResumeAgad.Core.Storage;
 
 namespace ResumeAgad.App;
 
 /// <summary>One choice in the list of parts, such as Personal or Experience.</summary>
-public abstract class InformationPart(string title)
+public abstract class InformationPart : INotifyPropertyChanged
 {
-    public string Title { get; } = title;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public abstract string Title { get; }
+
+    public virtual bool IsInMenu => true;
 
     /// <summary>The jobs, projects or other entries in this part, or null if it has none to list.</summary>
     public virtual ItemList? Entries => null;
 
-    public static IReadOnlyList<InformationPart> AllIn(EditSession session) =>
-        [new PersonalPart(session), .. session.Data.Sections.Select(section => From(session, section))];
-
-    private static InformationPart From(EditSession session, Section section) =>
-        section.Kind == SectionKind.Text ? new TextPart(session, section) : new EntriesPart(session, section);
+    protected void Announce(string property) => PropertyChanged?.Invoke(this, new(property));
 }
 
 /// <summary>The person's name, contact details and links, which can be changed.</summary>
@@ -24,7 +25,7 @@ public class PersonalPart : InformationPart
 {
     private readonly EditSession _session;
 
-    public PersonalPart(EditSession session) : base("Personal")
+    public PersonalPart(EditSession session)
     {
         _session = session;
         var saved = session.Data.Profile;
@@ -39,6 +40,7 @@ public class PersonalPart : InformationPart
         Links = [.. saved.Links.Select(FormFor)];
     }
 
+    public override string Title => "Personal";
     public IReadOnlyList<TextField> Fields { get; }
     public ObservableCollection<LinkForm> Links { get; }
 
@@ -71,12 +73,14 @@ public class PersonalPart : InformationPart
 public record LinkForm(string Id, IReadOnlyList<TextField> Fields);
 
 /// <summary>A section that is one paragraph, such as a summary.</summary>
-public class TextPart(EditSession session, Section saved) : InformationPart(saved.Title)
+public class TextPart : SectionPart
 {
-    public TextField Field { get; } = new(
-        saved.Title, saved.Text, text => session.ChangeSection(saved.Id, section => section with { Text = text }))
-    {
-        IsLong = true,
-        ShowsLabel = false,
-    };
+    public TextPart(EditSession session, Section saved) : base(session, saved) =>
+        Field = new(saved.Title, saved.Text, text => Change(section => section with { Text = text }))
+        {
+            IsLong = true,
+            ShowsLabel = false,
+        };
+
+    public TextField Field { get; }
 }

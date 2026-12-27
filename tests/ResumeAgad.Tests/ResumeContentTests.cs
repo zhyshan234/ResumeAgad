@@ -53,6 +53,23 @@ public class ResumeContentTests
     }
 
     [Fact]
+    public void Section_that_is_off_is_left_out_until_it_is_on_again()
+    {
+        var off = Data.ChangeSection("projects", section => section with { IsOn = false });
+        var onAgain = off.ChangeSection("projects", section => section with { IsOn = true });
+
+        Assert.All(Data.Resumes.Add(Everything), resume =>
+        {
+            var before = ResumeContent.From(Data, resume);
+
+            Assert.Equal(
+                before.Sections.Select(s => s.Id).Where(id => id != "projects"),
+                ResumeContent.From(off, resume).Sections.Select(s => s.Id));
+            Assert.Equivalent(before, ResumeContent.From(onAgain, resume), strict: true);
+        });
+    }
+
+    [Fact]
     public void Sections_entries_and_points_can_be_reordered()
     {
         var resume = Everything
@@ -119,7 +136,7 @@ public class ResumeContentTests
         var json = JsonSerializer.Serialize(Data);
         var loaded = JsonSerializer.Deserialize<SavedData>(json)!;
 
-        Assert.Contains("\"Version\":1", json);
+        Assert.Contains($"\"Version\":{SavedData.CurrentVersion}", json);
         Assert.Equal(SavedData.CurrentVersion, loaded.Version);
         Assert.Equal(Data.Resumes.Count, loaded.Resumes.Count);
         foreach (var (saved, copy) in Data.Resumes.Zip(loaded.Resumes))

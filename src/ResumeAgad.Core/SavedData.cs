@@ -4,10 +4,18 @@ namespace ResumeAgad.Core;
 public record SavedData
 {
     /// <summary>Goes up when the saved shape changes, so older files can be recognized and converted.</summary>
-    public const int CurrentVersion = 1;
+    // Version 2 added Section.IsOn. Files from version 1 need no converting, because sections start turned on.
+    public const int CurrentVersion = 2;
 
     public int Version { get; init; } = CurrentVersion;
     public Profile Profile { get; init; } = new();
     public ImmutableList<Section> Sections { get; init; } = [];
     public ImmutableList<Resume> Resumes { get; init; } = [];
+
+    public SavedData AddSection(Section section) => this with { Sections = Sections.Add(section) };
+
+    public SavedData ChangeSection(string id, Func<Section, Section> change) =>
+        this with { Sections = [.. Sections.Select(section => section.Id == id ? change(section) : section)] };
+
+    public SavedData DeleteSection(string id) => this with { Sections = Sections.RemoveAll(section => section.Id == id) };
 }

@@ -13,7 +13,11 @@ public class EditSession(DataStore store, SavedData data)
         Change(Data with { Profile = change(Data.Profile) });
 
     public void ChangeSection(string id, Func<Section, Section> change) =>
-        Change(Data with { Sections = [.. Data.Sections.Select(section => section.Id == id ? change(section) : section)] });
+        Change(Data.ChangeSection(id, change));
+
+    public void AddSection(Section section) => Change(Data.AddSection(section));
+
+    public void DeleteSection(string id) => Change(Data.DeleteSection(id));
 
     private void Change(SavedData data)
     {

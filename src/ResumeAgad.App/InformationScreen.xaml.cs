@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using ResumeAgad.Core.Layout;
 using ResumeAgad.Core.Storage;
 
@@ -18,7 +19,13 @@ public partial class InformationScreen : UserControl
 
     public void Open(EditSession session)
     {
-        PartMenu.ItemsSource = InformationPart.AllIn(session);
+        // The menu leaves out sections that are off, and follows them as they are turned on and off.
+        PartMenu.ItemsSource = new ListCollectionView(new SectionsPart(session).AllParts)
+        {
+            Filter = part => ((InformationPart)part).IsInMenu,
+            IsLiveFiltering = true,
+            LiveFilteringProperties = { nameof(InformationPart.IsInMenu) },
+        };
         PartMenu.SelectedIndex = 0;
     }
 
