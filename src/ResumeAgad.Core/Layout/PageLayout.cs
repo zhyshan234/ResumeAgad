@@ -1,0 +1,26 @@
+namespace ResumeAgad.Core.Layout;
+
+/// <summary>
+/// A resume as positioned text, ready to draw. All positions are in points (1/72 inch) from the page's top left corner.
+/// </summary>
+public record PageLayout(ImmutableList<Page> Pages)
+{
+    // A4
+    public const double PageWidth = 595.28;
+    public const double PageHeight = 841.89;
+}
+
+/// <summary>One page. The texts are in reading order.</summary>
+public record Page(ImmutableList<PlacedText> Texts, ImmutableList<PlacedRule> Rules);
+
+/// <summary>Text on one line, in one style. Y is the baseline, the line the letters sit on.</summary>
+public record PlacedText(string Text, double X, double Y, double Width, TextStyle Style);
+
+/// <summary>A horizontal line, such as the one under a section title.</summary>
+public record PlacedRule(double X, double Y, double Width, double Thickness, string Color);
+
+/// <param name="Color">A hex color, such as #111827.</param>
+/// <param name="Link">The address to open when the text is clicked, or null.</param>
+public record TextStyle(FontFace Face, double Size, string Color, string? Link = null);
+
+public enum FontFace { Regular, Bold, Italic }

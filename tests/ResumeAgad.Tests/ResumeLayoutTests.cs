@@ -1,0 +1,272 @@
+using ResumeAgad.Core;
+using ResumeAgad.Core.Layout;
+
+namespace ResumeAgad.Tests;
+
+public class ResumeLayoutTests
+{
+    private const double Left = ResumeLayout.Margin;
+    private const double Right = PageLayout.PageWidth - ResumeLayout.Margin;
+    private const double Bottom = PageLayout.PageHeight - ResumeLayout.Margin;
+
+    private const string LongText =
+        "Planned and ran email campaigns for the online store, then compared the results each week with the sales team to choose what to test next.";
+
+    private static readonly SavedData Data = SampleData.Create();
+
+    private static PageLayout LayOut(Resume resume) => ResumeLayout.Create(ResumeContent.From(Data, resume));
+
+    private static PageLayout LayOut(params Section[] sections) =>
+        ResumeLayout.Create(new ResumeContent(new Profile { Name = "Alex Sample" }, [.. sections]));
+
+    private static Section Paragraph(string text) =>
+        new() { Id = "about", Kind = SectionKind.Text, Title = "About", Text = text };
+
+    private static Section Jobs(params Entry[] entries) =>
+        new() { Id = "jobs", Kind = SectionKind.Experience, Title = "Experience", Entries = [.. entries] };
+
+    private static Entry Job(string title, params string[] points) => new()
+    {
+        Id = title,
+        Title = title,
+        Organization = "Example Co.",
+        Dates = "2024",
+        Points = [.. points.Select((text, index) => new Point { Id = $"{title}-{index}", Text = text })],
+    };
+
+    private static IEnumerable<PlacedText> TextsOn(PageLayout layout) => layout.Pages.SelectMany(page => page.Texts);
+
+    private static PlacedText Find(PageLayout layout, string text) => TextsOn(layout).Single(t => t.Text == text);
+
+    private static int PageOf(PageLayout layout, string text) =>
+        layout.Pages.FindIndex(page => page.Texts.Any(t => t.Text == text));
+
+    /// <summary>The text of each line, from top to bottom.</summary>
+    private static List<string> LinesOf(PageLayout layout) =>
+        [.. layout.Pages.SelectMany(page => page.Texts
+            .GroupBy(text => text.Y)
+            .Select(line => string.Join(" ", line.Select(text => text.Text))))];
+
+    private static void AssertInsideMargins(PageLayout layout)
+    {
+        Assert.All(TextsOn(layout), text =>
+        {
+            Assert.InRange(text.X, Left - 0.01, Right);
+            Assert.InRange(text.X + text.Width, Left, Right + 0.01);
+            Assert.InRange(text.Y, Left, Bottom);
+        });
+    }
+
+    [Fact]
+    public void Sample_resume_follows_the_template()
+    {
+        var layout = LayOut(Data.Resumes[0]);
+
+        Assert.Single(layout.Pages);
+        Assert.Equal(
+            [
+                "ALEX SAMPLE",
+                "Digital Marketing Specialist",
+                "Quezon City, Philippines • (02) 5550 0142 • alex.sample@example.com • alexsample.example.com",
+                "SUMMARY",
+                "Digital marketer with four years of experience running email and paid social campaigns for retail brands. Known for",
+                "clear reporting and for testing ideas on a small budget before scaling them.",
+                "EXPERIENCE",
+                "Digital Marketing Associate Mar 2024 – Present",
+                "Example Retail Co. Makati",
+                "• Raised email click rate from 2.1% to 3.4% in six months by testing subject lines and send times.",
+                "• Managed a monthly ad budget of ₱150,000 across Facebook and Instagram.",
+                "• Built a weekly dashboard that replaced three separate manual reports.",
+                "Marketing Assistant Jun 2022 – Feb 2024",
+                "Example Foods Inc. Pasig",
+                "• Wrote and scheduled 20 social media posts a month for two product lines.",
+                "• Coordinated four in-store launches with the sales and design teams.",
+                "PROJECTS",
+                "Local Shop Online Launch | Shopify, Meta Ads Manager alexsample.example.com/shop",
+                "• Set up an online store and a first ad campaign for a family bakery, which brought in 120 orders in its first month.",
+                "SKILLS",
+                "Marketing: Email campaigns, paid social, search engine optimization, A/B testing",
+                "Tools: Google Analytics, Meta Ads Manager, Mailchimp, Excel, Canva",
+                "Languages: English, Filipino",
+                "EDUCATION",
+                "Bachelor of Science in Business Administration, Marketing 2018 – 2022",
+                "Example University Manila",
+                "ACHIEVEMENTS & CERTIFICATIONS",
+                "Example Analytics Certificate 2024",
+            ],
+            LinesOf(layout));
+        AssertInsideMargins(layout);
+    }
+
+    [Fact]
+    public void Name_is_centered_and_dates_end_at_the_right_margin()
+    {
+        var layout = LayOut(Data.Resumes[0]);
+        var name = Find(layout, "ALEX SAMPLE");
+        var dates = Find(layout, "Mar 2024 – Present");
+
+        Assert.Equal(PageLayout.PageWidth / 2, name.X + name.Width / 2, precision: 2);
+        Assert.Equal(Right, dates.X + dates.Width, precision: 2);
+        Assert.Equal(Find(layout, "Digital Marketing Associate").Y, dates.Y);
+    }
+
+    [Fact]
+    public void Each_section_title_has_a_line_under_it()
+    {
+        var page = LayOut(Data.Resumes[0]).Pages[0];
+
+        Assert.Equal(6, page.Rules.Count);
+        Assert.All(page.Rules, rule => Assert.Equal((Left, Right - Left), (rule.X, rule.Width)));
+        Assert.True(page.Rules[0].Y > page.Texts.Single(text => text.Text == "SUMMARY").Y);
+    }
+
+    [Theory]
+    [InlineData("alexsample.example.com", "https://alexsample.example.com", "alexsample.example.com")]
+    [InlineData("http://example.com/work", "http://example.com/work", "example.com/work")]
+    [InlineData("Available on request", null, "Available on request")]
+    public void Web_addresses_become_links(string saved, string? address, string shown)
+    {
+        var layout = LayOut(Jobs(new Entry { Id = "p", Title = "Project", Link = saved }));
+
+        Assert.Equal(address, Find(layout, shown).Style.Link);
+    }
+
+    [Fact]
+    public void Link_is_kept_when_dates_and_location_fill_the_right_side()
+    {
+        var job = Job("Designer") with { Location = "Manila", Link = "example.com" };
+
+        Assert.Equal(["Designer 2024", "Example Co. Manila", "example.com"], LinesOf(LayOut(Jobs(job)))[2..]);
+    }
+
+    [Fact]
+    public void Empty_details_leave_no_blank_lines()
+    {
+        var job = new Entry { Id = "j", Title = "Designer", Points = [new Point { Id = "p", Text = " " }] };
+
+        Assert.Equal(["ALEX SAMPLE", "EXPERIENCE", "Designer"], LinesOf(LayOut(Jobs(job))));
+    }
+
+    [Fact]
+    public void Long_text_wraps_between_words_and_fills_each_line()
+    {
+        var text = string.Join(" ", Enumerable.Repeat(LongText, 5));
+        var layout = LayOut(Paragraph(text));
+        var lines = TextsOn(layout).Skip(2).ToList();
+
+        Assert.True(lines.Count > 2);
+        Assert.Equal(text, string.Join(" ", lines.Select(line => line.Text)));
+        AssertInsideMargins(layout);
+        Assert.All(lines.Zip(lines.Skip(1)), pair =>
+        {
+            var nextWord = " " + pair.Second.Text.Split(' ')[0];
+            Assert.True(pair.First.X + pair.First.Width + ResumeFonts.Measure(nextWord, pair.First.Style) > Right);
+        });
+    }
+
+    [Fact]
+    public void Wrapped_point_lines_up_with_its_first_line()
+    {
+        var layout = LayOut(Jobs(Job("Designer", LongText)));
+        var lines = TextsOn(layout).SkipWhile(text => text.Text != "•").Skip(1).ToList();
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(lines[0].X, lines[1].X);
+        Assert.True(lines[0].X > Find(layout, "•").X);
+    }
+
+    [Fact]
+    public void Word_longer_than_a_line_is_split_without_losing_characters()
+    {
+        var word = string.Concat(Enumerable.Repeat("example-ñ-₱-", 30));
+        var layout = LayOut(Paragraph(word));
+
+        Assert.Equal(word, string.Concat(TextsOn(layout).Skip(2).Select(text => text.Text)));
+        AssertInsideMargins(layout);
+    }
+
+    [Fact]
+    public void Long_title_wraps_without_touching_the_date()
+    {
+        var layout = LayOut(Jobs(Job(LongText)));
+        var date = Find(layout, "2024");
+        var title = TextsOn(layout).Where(text => text.Style.Face == FontFace.Bold && text.Y >= date.Y).ToList();
+
+        Assert.Equal(2, title.Count);
+        Assert.All(title, line => Assert.True(line.X + line.Width < date.X));
+    }
+
+    [Fact]
+    public void Long_text_on_the_right_moves_below()
+    {
+        var link = "example.com/" + new string('a', 200);
+        var layout = LayOut(Jobs(new Entry { Id = "p", Title = "Project", Link = link }));
+
+        Assert.Equal("Project", LinesOf(layout)[2]);
+        Assert.Equal(link, string.Concat(LinesOf(layout).Skip(3)));
+        AssertInsideMargins(layout);
+    }
+
+    [Fact]
+    public void Wrapped_contact_details_have_no_loose_separators()
+    {
+        // Different lengths make the line break fall before, after and between the separators.
+        for (var length = 1; length <= 80; length++)
+        {
+            var profile = Data.Profile with { Location = new string('a', length) };
+            var layout = ResumeLayout.Create(new ResumeContent(profile, []));
+
+            Assert.All(LinesOf(layout), line => Assert.Equal(line.Trim(' ', '•'), line));
+            AssertInsideMargins(layout);
+        }
+    }
+
+    [Fact]
+    public void Long_resume_continues_on_the_next_page()
+    {
+        var jobs = Enumerable.Range(1, 30).Select(n => Job($"Job {n}", $"First point {n}", $"Second point {n}")).ToArray();
+        var layout = LayOut(Jobs(jobs));
+
+        Assert.True(layout.Pages.Count > 1);
+        Assert.Equal(
+            jobs.SelectMany(job => job.Points).Select(point => point.Text),
+            TextsOn(layout).Select(text => text.Text).Where(text => text.Contains("point")));
+        AssertInsideMargins(layout);
+        Assert.All(layout.Pages.Skip(1), page => Assert.InRange(page.Texts[0].Y, Left, Left + 14));
+    }
+
+    [Fact]
+    public void Headings_stay_with_the_text_below_them()
+    {
+        // Each extra line moves the headings further down, so some of these runs reach the bottom of the page.
+        var moved = 0;
+        for (var lines = 1; lines <= 60; lines++)
+        {
+            var filler = Enumerable.Range(1, lines).Select(n => new Entry { Id = $"s{n}", Text = $"Skill {n}" });
+            var skills = new Section { Id = "skills", Kind = SectionKind.Skills, Title = "Skills", Entries = [.. filler] };
+            var layout = LayOut(skills, Jobs(Job("Designer", LongText, "Second point")));
+
+            var page = PageOf(layout, "EXPERIENCE");
+            Assert.Equal(page, PageOf(layout, "Designer"));
+            Assert.Equal(page, PageOf(layout, "Example Co."));
+            Assert.Equal(page, PageOf(layout, "•"));
+            AssertInsideMargins(layout);
+
+            if (page == 1 && PageOf(layout, $"Skill {lines}") == 0)
+                moved++;
+        }
+
+        Assert.True(moved > 1);
+    }
+
+    [Fact]
+    public void Point_longer_than_a_page_is_split_across_pages()
+    {
+        var text = string.Join(" ", Enumerable.Repeat(LongText, 60));
+        var layout = LayOut(Jobs(Job("Designer", text)));
+
+        Assert.True(layout.Pages.Count > 1);
+        Assert.Equal(text, string.Join(" ", TextsOn(layout).SkipWhile(t => t.Text != "•").Skip(1).Select(t => t.Text)));
+        AssertInsideMargins(layout);
+    }
+}
