@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using ResumeAgad.Core;
 using ResumeAgad.Core.Storage;
 
@@ -66,7 +64,7 @@ public record Choosable(string Id, ChoiceLevel Level, string Name, string Detail
 }
 
 /// <summary>The tick box for something the resume can show, with the choices inside it.</summary>
-public class Choice : INotifyPropertyChanged
+public class Choice : Movable
 {
     private readonly Action<string, bool> _choose;
     private Choosable _saved;
@@ -74,20 +72,20 @@ public class Choice : INotifyPropertyChanged
     private bool _isOpen;
 
     /// <param name="choose">Shows or hides something in the resume, by its ID.</param>
-    public Choice(Choosable saved, Resume resume, Action<string, bool> choose)
+    /// <param name="move">Moves something to the place of another one in the resume, by their IDs. Null if these cannot be moved.</param>
+    public Choice(Choosable saved, Resume resume, Action<string, bool> choose, Action<string, string>? move)
     {
         _saved = saved;
         _choose = choose;
+        Parts = new ChoiceList(choose, move);
         Show(saved, resume);
     }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Id => _saved.Id;
     public ChoiceLevel Level => _saved.Level;
     public string Name => _saved.Name;
     public string Detail => _saved.Detail;
-    public ObservableCollection<Choice> Parts { get; } = [];
+    public ChoiceList Parts { get; }
 
     public bool IsShown
     {
@@ -118,7 +116,7 @@ public class Choice : INotifyPropertyChanged
     {
         _saved = saved;
         _isShown = !resume.HiddenIds.Contains(saved.Id);
-        Parts.Show(saved.Parts, resume, _choose);
+        Parts.Show(saved.Parts, resume);
 
         // An empty name means that all of the properties may have changed.
         Announce("");
@@ -135,18 +133,20 @@ public class Choice : INotifyPropertyChanged
             IsOpen = true;
         return found;
     }
-
-    private void Announce(string property) => PropertyChanged?.Invoke(this, new(property));
 }
 
-public static class ChoiceLists
+/// <summary>The choices in one list, such as the points of a job, in the order the resume has them.</summary>
+public class ChoiceList(Action<string, bool> choose, Action<string, string>? move) : MovableList<Choice>([])
 {
-    /// <summary>Makes a list of choices match what is saved.</summary>
-    public static void Show(
-        this ObservableCollection<Choice> choices, IReadOnlyList<Choosable> saved, Resume resume, Action<string, bool> choose) =>
-        choices.Show(
-            saved,
-            (choice, item) => choice.Id == item.Id,
-            (choice, item) => choice.Show(item, resume),
-            item => new Choice(item, resume, choose));
+    protected override bool AllowsMoves => move is not null;
+
+    /// <summary>Makes the choices match what is saved.</summary>
+    public void Show(IReadOnlyList<Choosable> saved, Resume resume) => this.Show(
+        saved,
+        (choice, item) => choice.Id == item.Id,
+        (choice, item) => choice.Show(item, resume),
+        item => new Choice(item, resume, choose, move));
+
+    // The resume changes first, which then shows the choices in their new order.
+    protected override void MoveBy(Choice choice, int places) => move?.Invoke(choice.Id, this[IndexOf(choice) + places].Id);
 }

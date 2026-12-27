@@ -41,4 +41,38 @@ public record Resume
 
     public Resume ReorderItems(string parentId, params string[] ids) =>
         this with { ItemOrder = ItemOrder.SetItem(parentId, [.. ids]) };
+
+    /// <summary>
+    /// Moves a section, entry or point to the place of another one in the same list. The ones between them make room.
+    /// Hidden ones keep their places too, so they come back where they were.
+    /// </summary>
+    public Resume MoveTo(string id, string otherId, SavedData data)
+    {
+        if (Moved(data.Sections.Select(section => section.Id), SectionOrder) is { } sections)
+            return ReorderSections(sections);
+
+        foreach (var section in data.Sections)
+        {
+            if (Moved(section.Entries.Select(entry => entry.Id), OrderIn(section.Id)) is { } entries)
+                return ReorderItems(section.Id, entries);
+
+            foreach (var entry in section.Entries)
+            {
+                if (Moved(entry.Points.Select(point => point.Id), OrderIn(entry.Id)) is { } points)
+                    return ReorderItems(entry.Id, points);
+            }
+        }
+
+        return this;
+
+        // The new order of a list, or null if the two are not in it.
+        string[]? Moved(IEnumerable<string> ids, ImmutableList<string> order)
+        {
+            var list = ids.InOrder(listed => listed, order).ToImmutableList();
+            var (from, to) = (list.IndexOf(id), list.IndexOf(otherId));
+            return from < 0 || to < 0 ? null : [.. list.Move(from, to - from)];
+        }
+    }
+
+    internal ImmutableList<string> OrderIn(string parentId) => ItemOrder.GetValueOrDefault(parentId, []);
 }
