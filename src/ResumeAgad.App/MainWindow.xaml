@@ -7,18 +7,30 @@
         UseLayoutRounding="True"
         FocusManager.FocusedElement="{Binding ElementName=PreviewScroller}">
 
-    <!-- UseLayoutRounding keeps the pages lined up with the screen's pixels, so their text stays sharp. -->
-    <ScrollViewer x:Name="PreviewScroller" VerticalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}">
-        <ItemsControl x:Name="PageList" Focusable="False" Margin="24,24,24,0">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <!-- 796 is the width of A4 at actual size, plus the border. -->
-                    <Border MaxWidth="796" Margin="0,0,0,24"
-                            BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                        <local:PagePreview Page="{Binding}" />
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-    </ScrollViewer>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource BarBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,10">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="_Save as PDF" Click="SaveAsPdf_Click"
+                        FontSize="14" Padding="16,7" />
+                <TextBlock x:Name="SavedMessage" Foreground="{StaticResource InkBrush}" FontSize="14"
+                           VerticalAlignment="Center" Margin="0,0,16,0" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <!-- UseLayoutRounding keeps the pages lined up with the screen's pixels, so their text stays sharp. -->
+        <ScrollViewer x:Name="PreviewScroller" VerticalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}">
+            <ItemsControl x:Name="PageList" Focusable="False" Margin="24,24,24,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <!-- 796 is the width of A4 at actual size, plus the border. -->
+                        <Border MaxWidth="796" Margin="0,0,0,24"
+                                BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                            <local:PagePreview Page="{Binding}" />
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

@@ -4,7 +4,7 @@
 
 ResumeAgad is a Windows app that helps job hunters make a resume for each job they apply for. They save their information once, choose and arrange what each resume shows, and save it as a PDF.
 
-> **Status:** early development. The app shows a sample resume for now. See [what 1.0 will include](docs/product-brief.md).
+> **Status:** early development. The app shows a sample resume and saves it as a PDF for now. See [what 1.0 will include](docs/product-brief.md).
 
 ## What it will do
 

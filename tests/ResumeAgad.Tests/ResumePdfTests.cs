@@ -1,0 +1,114 @@
+using ResumeAgad.Core;
+using ResumeAgad.Core.Layout;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Content;
+
+namespace ResumeAgad.Tests;
+
+public class ResumePdfTests
+{
+    private static readonly SavedData Data = SampleData.Create();
+
+    private static ResumeContent Sample => ResumeContent.From(Data, Data.Resumes[0]);
+
+    // Every section twice, which takes two pages.
+    private static ResumeContent LongSample => Sample with { Sections = [.. Sample.Sections, .. Sample.Sections] };
+
+    private static PdfDocument Open(PageLayout layout) => PdfDocument.Open(ResumePdf.Create(layout, "Alex Sample"));
+
+    // Spaces are left out because each PDF reader decides for itself where one word ends and the next begins.
+    private static string WithoutSpaces(string text) => text.Replace(" ", "");
+
+    private static string TextOf(Core.Layout.Page page) =>
+        WithoutSpaces(string.Concat(page.Texts.Select(text => text.Text)));
+
+    private static List<Letter> LettersOn(UglyToad.PdfPig.Content.Page page) =>
+        [.. page.Letters.Where(letter => !string.IsNullOrWhiteSpace(letter.Value))];
+
+    [Fact]
+    public void Every_page_reads_the_same_as_the_layout()
+    {
+        var layout = ResumeLayout.Create(LongSample);
+
+        using var pdf = Open(layout);
+
+        Assert.Equal(2, pdf.NumberOfPages);
+        Assert.Equal(layout.Pages.Select(TextOf), pdf.GetPages().Select(page => WithoutSpaces(page.Text)));
+    }
+
+    [Fact]
+    public void Every_line_starts_and_ends_where_the_layout_puts_it()
+    {
+        var layout = ResumeLayout.Create(LongSample);
+
+        using var pdf = Open(layout);
+
+        foreach (var (page, pdfPage) in layout.Pages.Zip(pdf.GetPages()))
+        {
+            var letters = new Queue<Letter>(LettersOn(pdfPage));
+            foreach (var text in page.Texts)
+            {
+                var line = WithoutSpaces(text.Text).Select(_ => letters.Dequeue()).ToList();
+
+                // A PDF measures up from the bottom of the page.
+                Assert.All(line, letter => Assert.Equal(pdfPage.Height - text.Y, letter.StartBaseLine.Y, 0.1));
+                Assert.Equal(text.X, line[0].StartBaseLine.X, 0.1);
+
+                // PDF letter widths are rounded, which adds up to a fraction of a point over a long line.
+                Assert.Equal(text.X + text.Width, line[^1].EndBaseLine.X, 0.5);
+            }
+
+            Assert.Empty(letters);
+        }
+    }
+
+    [Fact]
+    public void Peso_signs_and_accented_letters_can_be_read_back()
+    {
+        const string text = "Señor Peña of Parañaque raised ₱150,000";
+        var section = new Section { Id = "about", Kind = SectionKind.Text, Title = "About", Text = text };
+        var profile = new Profile { Name = "Niña Sample" };
+
+        using var pdf = Open(ResumeLayout.Create(new ResumeContent(profile, [section])));
+
+        Assert.Equal(WithoutSpaces("NIÑA SAMPLE" + "ABOUT" + text), WithoutSpaces(pdf.GetPage(1).Text));
+    }
+
+    // The page size is rounded to whole points, less than 0.2 mm from exact A4.
+    [Fact]
+    public void Pages_are_A4()
+    {
+        using var pdf = Open(ResumeLayout.Create(Sample));
+
+        Assert.Equal(PageLayout.PageWidth, pdf.GetPage(1).Width, 0.5);
+        Assert.Equal(PageLayout.PageHeight, pdf.GetPage(1).Height, 0.5);
+    }
+
+    [Fact]
+    public void Links_open_their_address()
+    {
+        using var pdf = Open(ResumeLayout.Create(Sample));
+
+        Assert.Equal(
+            ["mailto:alex.sample@example.com", "https://alexsample.example.com", "https://alexsample.example.com/shop"],
+            pdf.GetPage(1).GetHyperlinks().Select(link => link.Uri));
+    }
+
+    [Fact]
+    public void The_title_is_saved_in_the_file()
+    {
+        using var pdf = Open(ResumeLayout.Create(Sample));
+
+        Assert.Equal("Alex Sample", pdf.Information.Title);
+    }
+
+    [Theory]
+    [InlineData("Alex Sample", "Content writer", "Alex Sample - Content writer")]
+    [InlineData("Alex Sample", "Nurse/Caregiver: Manila?", "Alex Sample - Nurse Caregiver Manila")]
+    [InlineData("Alex Sample Jr.", "", "Alex Sample Jr")]
+    [InlineData("", " ", "Resume")]
+    public void Suggested_file_names_work_on_Windows(string personName, string resumeName, string expected)
+    {
+        Assert.Equal(expected, ResumePdf.SuggestFileName(personName, resumeName));
+    }
+}
