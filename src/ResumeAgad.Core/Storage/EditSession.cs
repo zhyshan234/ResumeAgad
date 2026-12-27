@@ -9,9 +9,15 @@ public class EditSession(DataStore store, SavedData data)
 
     public event Action? Changed;
 
-    public void ChangeProfile(Func<Profile, Profile> change)
+    public void ChangeProfile(Func<Profile, Profile> change) =>
+        Change(Data with { Profile = change(Data.Profile) });
+
+    public void ChangeSection(string id, Func<Section, Section> change) =>
+        Change(Data with { Sections = [.. Data.Sections.Select(section => section.Id == id ? change(section) : section)] });
+
+    private void Change(SavedData data)
     {
-        Data = Data with { Profile = change(Data.Profile) };
+        Data = data;
         HasUnsavedChanges = true;
         Changed?.Invoke();
     }

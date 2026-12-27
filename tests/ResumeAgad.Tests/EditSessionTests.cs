@@ -90,4 +90,83 @@ public sealed class EditSessionTests : IDisposable
             ],
             Loaded().Profile.Links);
     }
+
+    private Section Saved(string sectionId)
+    {
+        Assert.True(_session.TrySave());
+        return Loaded().Sections.Single(section => section.Id == sectionId);
+    }
+
+    [Fact]
+    public void The_summary_can_be_changed_and_other_sections_stay_the_same()
+    {
+        _session.ChangeSection("summary", section => section with { Text = "New summary" });
+
+        Assert.Equal("New summary", Saved("summary").Text);
+        Assert.Equivalent(SampleData.Create().Sections.Skip(1), Loaded().Sections.Skip(1), strict: true);
+    }
+
+    [Theory]
+    [InlineData("education")]
+    [InlineData("experience")]
+    [InlineData("projects")]
+    [InlineData("skills")]
+    [InlineData("certs")]
+    public void Entries_can_be_added_changed_moved_and_deleted(string sectionId)
+    {
+        var ids = _session.Data.Sections.Single(section => section.Id == sectionId).Entries.Select(entry => entry.Id).ToList();
+
+        _session.ChangeSection(sectionId, section => section
+            .AddEntry(new Entry { Id = "new" })
+            .ChangeEntry("new", entry => entry with { Title = "New title" }));
+        Assert.Equal([.. ids, "new"], Saved(sectionId).Entries.Select(entry => entry.Id));
+        Assert.Equal("New title", Saved(sectionId).Entries[^1].Title);
+
+        _session.ChangeSection(sectionId, section => section.MoveEntry("new", -ids.Count));
+        Assert.Equal(["new", .. ids], Saved(sectionId).Entries.Select(entry => entry.Id));
+
+        _session.ChangeSection(sectionId, section => section.DeleteEntry(ids[0]));
+        Assert.Equal(["new", .. ids.Skip(1)], Saved(sectionId).Entries.Select(entry => entry.Id));
+    }
+
+    [Fact]
+    public void Points_can_be_added_changed_moved_and_deleted()
+    {
+        _session.ChangeSection("experience", section => section.ChangeEntry("j2", job => job
+            .AddPoint(new Point { Id = "new" })
+            .ChangePoint("new", point => point with { Text = "New point" })
+            .MovePoint("new", -1)
+            .MovePoint("j2a", 1)
+            .DeletePoint("j2c")));
+
+        var jobs = Saved("experience").Entries;
+        Assert.Equal(["j2b", "j2a", "new"], jobs[1].Points.Select(point => point.Id));
+        Assert.Equal("New point", jobs[1].Points[2].Text);
+        Assert.Equal(["j1a", "j1b", "j1c", "j1d"], jobs[0].Points.Select(point => point.Id));
+    }
+
+    [Theory]
+    [InlineData("j1", -1)]
+    [InlineData("j3", 1)]
+    [InlineData("deleted", 1)]
+    public void Moving_past_the_end_or_moving_a_deleted_entry_changes_nothing(string id, int places)
+    {
+        _session.ChangeSection("experience", section => section.MoveEntry(id, places));
+
+        Assert.Equal(["j1", "j2", "j3"], Saved("experience").Entries.Select(entry => entry.Id));
+    }
+
+    [Fact]
+    public void Deleting_something_a_resume_uses_leaves_the_resume_working()
+    {
+        _session.ChangeSection("experience", section => section
+            .DeleteEntry("j2")
+            .ChangeEntry("j1", job => job.DeletePoint("j1a")));
+        _session.TrySave();
+
+        var data = Loaded();
+        var jobs = ResumeContent.From(data, data.Resumes[1]).Sections.Single(section => section.Id == "experience").Entries;
+        Assert.Equal(["j1", "j3"], jobs.Select(job => job.Id));
+        Assert.Equal(["j1d"], jobs[0].Points.Select(point => point.Id));
+    }
 }

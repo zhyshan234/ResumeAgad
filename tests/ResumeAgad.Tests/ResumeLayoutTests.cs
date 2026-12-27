@@ -148,6 +148,14 @@ public class ResumeLayoutTests
     }
 
     [Fact]
+    public void Section_with_only_blank_entries_has_no_title()
+    {
+        var blank = new Entry { Id = "blank", Points = [new Point { Id = "point" }] };
+
+        Assert.Equal(["ALEX SAMPLE"], LinesOf(LayOut(Jobs(blank), new Section { Id = "skills", Kind = SectionKind.Skills, Title = "Skills", Entries = [blank] })));
+    }
+
+    [Fact]
     public void Long_text_wraps_between_words_and_fills_each_line()
     {
         var text = string.Join(" ", Enumerable.Repeat(LongText, 5));

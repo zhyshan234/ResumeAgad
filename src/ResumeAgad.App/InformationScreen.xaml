@@ -56,7 +56,7 @@
                                 <DataTemplate>
                                     <TextBlock TextWrapping="Wrap">
                                         <Run Text="{Binding Title, Mode=OneWay}" />
-                                        <Run Text="{Binding Count, Mode=OneWay}" Foreground="{StaticResource SoftInkBrush}" />
+                                        <Run Text="{Binding Entries.Count, Mode=OneWay}" Foreground="{StaticResource SoftInkBrush}" />
                                     </TextBlock>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -69,23 +69,18 @@
                                         <local:PersonalForm />
                                     </DataTemplate>
 
-                                    <!-- The other forms go here. Until then, it shows what is saved. -->
-                                    <DataTemplate DataType="{x:Type local:SectionPart}">
+                                    <DataTemplate DataType="{x:Type local:TextPart}">
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}"
                                                        AutomationProperties.HeadingLevel="Level2" />
-                                            <TextBlock Text="You cannot change this here yet." Style="{StaticResource SoftText}" />
-                                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Margin="0,14,0,0">
-                                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                                            <TextBlock Text="Two or three sentences on what you do and what you are good at."
+                                                       Style="{StaticResource SoftText}" />
+                                            <ContentControl Content="{Binding Field}" Focusable="False" />
                                         </StackPanel>
+                                    </DataTemplate>
+
+                                    <DataTemplate DataType="{x:Type local:EntriesPart}">
+                                        <local:EntriesForm />
                                     </DataTemplate>
                                 </ContentControl.Resources>
                             </ContentControl>

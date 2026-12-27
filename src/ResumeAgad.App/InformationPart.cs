@@ -5,13 +5,18 @@ using ResumeAgad.Core.Storage;
 namespace ResumeAgad.App;
 
 /// <summary>One choice in the list of parts, such as Personal or Experience.</summary>
-public abstract class InformationPart(string title, int? count)
+public abstract class InformationPart(string title)
 {
     public string Title { get; } = title;
-    public int? Count { get; } = count;
+
+    /// <summary>The jobs, projects or other entries in this part, or null if it has none to list.</summary>
+    public virtual ItemList? Entries => null;
 
     public static IReadOnlyList<InformationPart> AllIn(EditSession session) =>
-        [new PersonalPart(session), .. session.Data.Sections.Select(section => new SectionPart(section))];
+        [new PersonalPart(session), .. session.Data.Sections.Select(section => From(session, section))];
+
+    private static InformationPart From(EditSession session, Section section) =>
+        section.Kind == SectionKind.Text ? new TextPart(session, section) : new EntriesPart(session, section);
 }
 
 /// <summary>The person's name, contact details and links, which can be changed.</summary>
@@ -19,7 +24,7 @@ public class PersonalPart : InformationPart
 {
     private readonly EditSession _session;
 
-    public PersonalPart(EditSession session) : base("Personal", null)
+    public PersonalPart(EditSession session) : base("Personal")
     {
         _session = session;
         var saved = session.Data.Profile;
@@ -65,20 +70,13 @@ public class PersonalPart : InformationPart
 
 public record LinkForm(string Id, IReadOnlyList<TextField> Fields);
 
-/// <summary>A section of the resume, such as Experience. It can only be read for now.</summary>
-public class SectionPart(Section section)
-    : InformationPart(section.Title, section.Kind == SectionKind.Text ? null : section.Entries.Count)
+/// <summary>A section that is one paragraph, such as a summary.</summary>
+public class TextPart(EditSession session, Section saved) : InformationPart(saved.Title)
 {
-    public IReadOnlyList<InformationItem> Items { get; } = section.Kind != SectionKind.Text
-        ? [.. section.Entries.Select(From)]
-        : section.Text != "" ? [new("Text", section.Text)] : [];
-
-    private static InformationItem From(Entry entry)
+    public TextField Field { get; } = new(
+        saved.Title, saved.Text, text => session.ChangeSection(saved.Id, section => section with { Text = text }))
     {
-        string[] details = [entry.Organization, entry.Tools, entry.Dates, entry.Location, entry.Link, entry.Text];
-        string[] lines = [string.Join(", ", details.Where(detail => detail != "")), .. entry.Points.Select(point => "• " + point.Text)];
-        return new(entry.Title, string.Join("\n", lines.Where(line => line != "")));
-    }
+        IsLong = true,
+        ShowsLabel = false,
+    };
 }
-
-public record InformationItem(string Label, string Text);
