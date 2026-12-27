@@ -2,6 +2,31 @@
 
 What changed in each version of ResumeAgad, newest first. Version numbers follow [Semantic Versioning](https://semver.org).
 
+## 0.2.0 - 2026-12-27
+
+The first version that people can use with their own information. It makes one resume, which shows everything in the sections that are on.
+
+### Added
+
+- **My information**, with forms for personal details, summary, education, jobs, projects, skills and certificates. The preview updates while you type.
+- **Choose sections**, to turn sections on or off and add your own. A section that is off keeps its information.
+- Automatic saving on your PC. If the saved file is damaged, the app offers the newest copy that still opens.
+- Undo and redo, with buttons or Ctrl+Z and Ctrl+Y, until you close the app.
+- A welcome screen, where you can start with your own information, look at an example or restore a backup.
+- **Backup**, to save your information as a file and restore it on the same PC or another one.
+
+### Changed
+
+- The app has a new teal and gold look. The resume page keeps its own plain look.
+- Only one ResumeAgad window can be open at a time, so two windows cannot save over each other's changes.
+
+### Known limits
+
+- You cannot choose what each resume shows yet, or keep more than one resume.
+- The saved information and backups are not encrypted. Anyone who can open the files can read them.
+- The setup file is not signed, so Windows may show a warning. PCs with Smart App Control turned on may block it.
+- The app does not update itself. Install a new version by downloading its setup file.
+
 ## 0.1.0 - 2026-12-27
 
 The first version that works from start to finish. It shows a made-up person's resume. You cannot add your own information yet.

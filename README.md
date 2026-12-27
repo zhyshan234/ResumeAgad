@@ -4,9 +4,9 @@
 
 ResumeAgad is a Windows app that helps job hunters make a resume for each job they apply for. They save their information once, choose and arrange what each resume shows, and save it as a PDF.
 
-![The ResumeAgad window, with a preview of a made-up person's resume and a Save as PDF button](docs/images/app.png)
+![The My information screen, with a made-up person's jobs on the left and a preview of the resume on the right](docs/images/app.png)
 
-> **Status:** early development. Version 0.1 shows a sample resume and saves it as a PDF. You cannot add your own information yet. See [what 1.0 will include](docs/product-brief.md) and [what has changed](CHANGELOG.md).
+> **Status:** early development. Version 0.2 saves your own information and makes one resume from it, which you can save as a PDF. You cannot choose what each resume shows yet. See [what 1.0 will include](docs/product-brief.md) and [what has changed](CHANGELOG.md).
 
 ## Install it
 
@@ -16,17 +16,25 @@ You need 64-bit Windows 11. Windows 10 may work, but .NET 10 does not support it
 2. Open the file. It is not signed, so Windows may say it protected your PC. If you downloaded it from this page, choose **More info**, then **Run anyway**. PCs with Smart App Control turned on may block it. Do not turn that off to install the app.
 3. Follow the steps, then open ResumeAgad from the Start menu.
 
-To remove it, open Windows **Settings**, then **Apps**, then **Installed apps**, and uninstall ResumeAgad. PDFs you saved are kept.
+To update it, close ResumeAgad, then install the newer version the same way. Your information is kept.
+
+To remove it, open Windows **Settings**, then **Apps**, then **Installed apps**, and uninstall ResumeAgad. Your PDFs and backups are kept. So is your information, in case you install the app again. To delete that too, delete the `ResumeAgad` folder in `%LocalAppData%`.
 
 The licenses of the fonts, SkiaSharp and .NET are in the `licenses` folder where the app is installed.
 
+## What it does now
+
+- Keeps jobs, projects, education, skills and other sections in one place, and saves changes automatically.
+- Shows the resume on A4 pages while you type, and saves it as a PDF that matches.
+- Undoes and redoes changes until you close the app.
+- Saves a backup file, and restores it on the same PC or another one.
+- Works offline. Your information stays on your own computer.
+
 ## What it will do
 
-- Keep jobs, projects, education and skills in one place.
-- Show, hide, reorder and reword them for each resume, with a live page preview.
-- Set up the editor to follow an uploaded resume template or example.
+- Show, hide, reorder and reword the saved information for each resume.
 - Save each version as a PDF, and keep an editable copy.
-- Work offline. Resumes stay on the user's own computer.
+- Set up the editor to follow an uploaded resume template or example.
 
 ## Run it from the code
 
@@ -52,7 +60,7 @@ In Visual Studio, open `ResumeAgad.slnx`.
 dotnet build installer
 ```
 
-This makes `installer\bin\ResumeAgad-0.1.0-setup.exe`. The version number comes from `Directory.Build.props`.
+This makes `installer\bin\ResumeAgad-0.2.0-setup.exe`. The version number comes from `Directory.Build.props`.
 
 The setup file includes the .NET version that came with your SDK, so update the SDK before making one to share.
 
