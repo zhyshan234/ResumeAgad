@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ResumeAgad.App/ResumeAgad.App.csproj" />
+    <Project Path="src/ResumeAgad.Core/ResumeAgad.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ResumeAgad.Tests/ResumeAgad.Tests.csproj" />
+  </Folder>
+</Solution>
