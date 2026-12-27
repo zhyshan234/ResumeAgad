@@ -15,11 +15,11 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        // A resume with no choices made shows everything.
-        var resume = data.Resumes.FirstOrDefault() ?? new Resume { Id = "" };
+        // A resume with no choices made shows everything that is saved.
+        var resume = new Resume { Id = "" };
         _layout = ResumeLayout.Create(ResumeContent.From(data, resume));
         _suggestedFileName = ResumePdf.SuggestFileName(data.Profile.Name, resume.Name);
-        PageList.ItemsSource = _layout.Pages;
+        Information.Show(data, _layout);
     }
 
     private void SaveAsPdf_Click(object sender, RoutedEventArgs e)
