@@ -3,6 +3,8 @@ namespace ResumeAgad.Core;
 /// <summary>What one resume shows, after its choices are applied to the saved information.</summary>
 public record ResumeContent(Profile Profile, ImmutableList<Section> Sections)
 {
+    public ResumeLook Look { get; init; } = new();
+
     public static ResumeContent From(SavedData data, Resume resume)
     {
         var content = Arrange(data, resume);
@@ -31,7 +33,7 @@ public record ResumeContent(Profile Profile, ImmutableList<Section> Sections)
         var sections = Arrange(available, section => section.Id, resume.SectionOrder, resume.HiddenIds)
             .Select(section => Apply(section, resume));
 
-        return new ResumeContent(profile, [.. sections]);
+        return new ResumeContent(profile, [.. sections]) { Look = resume.Look };
     }
 
     private static Section Apply(Section section, Resume resume) => section with

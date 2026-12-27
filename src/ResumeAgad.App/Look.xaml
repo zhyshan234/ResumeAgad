@@ -357,6 +357,82 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
+    <!-- A box that opens a list to pick one option from. It looks like the boxes for typing. -->
+    <Style x:Key="PickListItem" TargetType="ComboBoxItem">
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Background" Value="{StaticResource CardBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border Background="{TemplateBinding Background}" Padding="10,0">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Trigger>
+            <!-- The one the mouse or keyboard is on. -->
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter Property="Background" Value="{StaticResource TealBrush}" />
+                <Setter Property="Foreground" Value="White" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PickList" TargetType="ComboBox">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource OuterFocusOutline}" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource PickListItem}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <!-- Covers the whole box, so a click anywhere on it opens the list. -->
+                        <ToggleButton Focusable="False" ClickMode="Press" Background="{TemplateBinding Background}"
+                                      BorderBrush="{TemplateBinding BorderBrush}"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2">
+                                        <Path Data="M0,0 L6,6 12,0" Stroke="{StaticResource InkBrush}" StrokeThickness="2.5"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    </Border>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" IsHitTestVisible="False"
+                                          VerticalAlignment="Center" Margin="10,0,36,0" />
+                        <Popup x:Name="PART_Popup" Placement="Bottom" Focusable="False"
+                               IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource TealBrush}" BorderThickness="2"
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource TealBrush}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource TealBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- A list for choosing what to show. The chosen item is white with a teal bar. -->
     <Style x:Key="MenuItem" TargetType="ListBoxItem">
         <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />

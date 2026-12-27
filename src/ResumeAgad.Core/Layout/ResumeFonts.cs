@@ -12,13 +12,17 @@ public static class ResumeFonts
     // Widths grow evenly with size, so each font is measured once at this size and scaled.
     private const float MeasuringSize = 100;
 
-    private static readonly ImmutableDictionary<FontFace, SKTypeface> Typefaces =
-        Enum.GetValues<FontFace>().ToImmutableDictionary(face => face, Load);
+    private static readonly ImmutableDictionary<(ResumeFont, FontFace), SKTypeface> Typefaces =
+        Enum.GetValues<ResumeFont>()
+            .SelectMany(font => Enum.GetValues<FontFace>().Select(face => (font, face)))
+            .ToImmutableDictionary(key => key, key => Load(key.font, key.face));
 
-    private static readonly ImmutableDictionary<FontFace, SKFont> MeasuringFonts =
-        Typefaces.Keys.ToImmutableDictionary(face => face, face => Create(face, MeasuringSize));
+    private static readonly ImmutableDictionary<(ResumeFont, FontFace), SKFont> MeasuringFonts =
+        Typefaces.ToImmutableDictionary(typeface => typeface.Key, typeface => Create(typeface.Value, MeasuringSize));
 
-    public static SKFont Create(FontFace face, double size) => new(Typefaces[face], (float)size)
+    public static SKFont Create(TextStyle style) => Create(Typefaces[(style.Font, style.Face)], style.Size);
+
+    private static SKFont Create(SKTypeface typeface, double size) => new(typeface, (float)size)
     {
         // Keeps letter widths exact instead of rounding them to whole pixels.
         Subpixel = true,
@@ -27,9 +31,11 @@ public static class ResumeFonts
     };
 
     public static double Measure(string text, TextStyle style) =>
-        MeasuringFonts[style.Face].MeasureText(text) * style.Size / MeasuringSize;
+        MeasuringFonts[(style.Font, style.Face)].MeasureText(text) * style.Size / MeasuringSize;
 
-    /// <summary>The characters in a text that the fonts cannot show, each listed once.</summary>
+    /// <summary>
+    /// The characters in a text that a font cannot show, each listed once. All fonts are checked, so changing the font never loses any.
+    /// </summary>
     public static ImmutableList<string> FindMissingCharacters(string text) =>
         [.. CharactersIn(RemoveInvisible(text)).Where(IsMissing).Distinct()];
 
@@ -52,9 +58,9 @@ public static class ResumeFonts
     private static bool IsMissing(string character) => character.EnumerateRunes().Any(rune =>
         !Rune.IsWhiteSpace(rune) && MeasuringFonts.Values.Any(font => font.GetGlyph(rune.Value) == 0));
 
-    private static SKTypeface Load(FontFace face)
+    private static SKTypeface Load(ResumeFont font, FontFace face)
     {
-        var name = $"LiberationSerif-{face}.ttf";
+        var name = $"Liberation{font}-{face}.ttf";
         using var stream = typeof(ResumeFonts).Assembly.GetManifestResourceStream(name)
             ?? throw new InvalidOperationException($"The font {name} is missing from the app.");
         return SKTypeface.FromStream(stream);

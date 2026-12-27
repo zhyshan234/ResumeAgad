@@ -29,6 +29,8 @@ public record Resume
     public ImmutableDictionary<string, string> Wording { get; init; } =
         ImmutableDictionary<string, string>.Empty;
 
+    public ResumeLook Look { get; init; } = new();
+
     public Resume Hide(string id) => this with { HiddenIds = HiddenIds.Add(id) };
 
     public Resume Show(string id) => this with { HiddenIds = HiddenIds.Remove(id) };

@@ -278,6 +278,27 @@ public sealed class EditSessionTests : IDisposable
     }
 
     [Fact]
+    public void Changing_the_look_is_saved_changes_only_that_resume_and_can_be_undone()
+    {
+        var before = SampleData.Create();
+
+        _session.ChangeResume("r1", resume => resume with { Look = resume.Look with { Font = ResumeFont.Sans } });
+        _session.ChangeResume("r1", resume => resume with { Look = resume.Look with { TextSize = 11 } });
+        Assert.True(_session.TrySave());
+        Assert.Equal(new ResumeLook { Font = ResumeFont.Sans, TextSize = 11 }, Loaded().Resumes[0].Look);
+        Assert.Equivalent(before.Profile, Loaded().Profile, strict: true);
+        Assert.Equivalent(before.Sections, Loaded().Sections, strict: true);
+        Assert.Equivalent(before.Resumes[1], Loaded().Resumes[1], strict: true);
+
+        _session.Undo();
+        Assert.Equal(new ResumeLook { Font = ResumeFont.Sans }, _session.Data.Resumes[0].Look);
+
+        _session.Undo();
+        Assert.True(_session.TrySave());
+        Assert.Equivalent(before, Loaded(), strict: true);
+    }
+
+    [Fact]
     public void Each_choice_is_undone_and_redone_on_its_own()
     {
         var before = _session.Data;

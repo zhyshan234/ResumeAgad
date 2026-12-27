@@ -7,7 +7,8 @@ public record SavedData
 {
     /// <summary>Goes up when the saved shape changes, so older files can be recognized and converted.</summary>
     // Version 2 added Section.IsOn. Files from version 1 need no converting, because sections start turned on.
-    public const int CurrentVersion = 2;
+    // Version 3 added Resume.Look. Files from version 2 need no converting, because resumes start with the original look.
+    public const int CurrentVersion = 3;
 
     public int Version { get; init; } = CurrentVersion;
 

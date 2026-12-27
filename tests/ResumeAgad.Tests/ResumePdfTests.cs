@@ -59,13 +59,15 @@ public class ResumePdfTests
         }
     }
 
-    [Fact]
-    public void Every_line_starts_and_ends_where_the_layout_puts_it()
+    [Theory]
+    [MemberData(nameof(Looks.Rows), MemberType = typeof(Looks))]
+    public void Every_line_starts_and_ends_where_the_layout_puts_it(int row)
     {
-        var layout = ResumeLayout.Create(LongSample);
+        var layout = ResumeLayout.Create(LongSample with { Look = Looks.All[row] });
 
         using var pdf = Open(layout);
 
+        Assert.Equal(layout.Pages.Count, pdf.NumberOfPages);
         foreach (var (page, pdfPage) in layout.Pages.Zip(pdf.GetPages()))
         {
             var letters = new Queue<Letter>(LettersOn(pdfPage));
@@ -79,6 +81,9 @@ public class ResumePdfTests
 
                 // PDF letter widths are rounded, which adds up to a fraction of a point over a long line.
                 Assert.Equal(text.X + text.Width, line[^1].EndBaseLine.X, 0.5);
+
+                Assert.Equal(WithoutSpaces(text.Text), string.Concat(line.Select(letter => letter.Value)));
+                Assert.All(line, letter => Assert.Contains($"Liberation{text.Style.Font}", letter.FontName));
             }
 
             Assert.Empty(letters);

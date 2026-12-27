@@ -184,24 +184,62 @@
         <StackPanel Margin="24,22,24,24">
             <Label Content="MY RESUME" Style="{StaticResource PageTitle}"
                    AutomationProperties.Name="My resume" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="Tick what this resume should show, use the arrows to change the order, and use the pencils to reword text. My information stays the same, and it is where you change job titles, employers, dates and degrees."
-                       Style="{StaticResource SoftText}" Margin="0,12,0,18" />
+            <ListBox x:Name="PartMenu" Style="{StaticResource Menu}" Margin="0,12,0,14"
+                     SelectedIndex="0" SelectionChanged="PartMenu_SelectionChanged"
+                     AutomationProperties.Name="What to change">
+                <ListBoxItem x:Name="ContentTab" Content="Content" />
+                <ListBoxItem x:Name="LookTab" Content="Look" />
+            </ListBox>
 
-            <Border x:Name="TopCard" Background="{StaticResource CardBrush}" Padding="16,14,16,10" Margin="0,0,0,14">
-                <StackPanel>
-                    <TextBlock Text="Top of the page" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
-                    <ItemsControl x:Name="TopList" Focusable="False" />
-                </StackPanel>
-            </Border>
+            <StackPanel x:Name="ContentSide">
+                <TextBlock Text="Tick what this resume should show, use the arrows to change the order, and use the pencils to reword text. My information stays the same, and it is where you change job titles, employers, dates and degrees."
+                           Style="{StaticResource SoftText}" Margin="0,0,0,18" />
 
-            <Border Background="{StaticResource CardBrush}" Padding="16,14,16,10">
-                <StackPanel>
-                    <TextBlock Text="Sections" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="NoSections" Text="All sections are off. Turn them on under Choose sections in My information."
-                               Style="{StaticResource SoftText}" />
-                    <ItemsControl x:Name="SectionList" Focusable="False" />
-                </StackPanel>
-            </Border>
+                <Border x:Name="TopCard" Background="{StaticResource CardBrush}" Padding="16,14,16,10" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Top of the page" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                        <ItemsControl x:Name="TopList" Focusable="False" />
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{StaticResource CardBrush}" Padding="16,14,16,10">
+                    <StackPanel>
+                        <TextBlock Text="Sections" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock x:Name="NoSections" Text="All sections are off. Turn them on under Choose sections in My information."
+                                   Style="{StaticResource SoftText}" />
+                        <ItemsControl x:Name="SectionList" Focusable="False" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel x:Name="LookSide" Visibility="Collapsed">
+                <TextBlock Text="Change how this resume looks, for example to fit it on fewer pages. The preview and the PDF both follow."
+                           Style="{StaticResource SoftText}" Margin="0,0,0,18" />
+
+                <Border Background="{StaticResource CardBrush}" Padding="16,14,16,16">
+                    <StackPanel>
+                        <TextBlock Text="Look" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                        <ItemsControl x:Name="LookList" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemWidth="236" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:LookChoice}">
+                                    <StackPanel Margin="0,12,16,0">
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Style="{StaticResource SoftText}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Chosen}"
+                                                  Style="{StaticResource PickList}" AutomationProperties.Name="{Binding Label}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button x:Name="OriginalLookButton" Content="Use the _original look" Click="OriginalLook_Click"
+                                Style="{StaticResource SecondButton}" HorizontalAlignment="Left" Margin="0,18,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

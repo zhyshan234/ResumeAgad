@@ -226,7 +226,7 @@ public partial class MainWindow : Window
     [MemberNotNull(nameof(_layout))]
     private void ShowPreview()
     {
-        _layout = ResumeLayout.Create(ResumeContent.From(_session.Data, ShowsEditor ? Resume : Everything));
+        _layout = ResumeLayout.Create(ResumeContent.From(_session.Data, ShowsEditor ? Resume : Everything with { Look = Resume.Look }));
         Preview.Show(_layout, isResume: ShowsEditor);
     }
 

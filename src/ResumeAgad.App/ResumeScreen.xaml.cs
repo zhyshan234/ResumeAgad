@@ -7,7 +7,7 @@ using ResumeAgad.Core.Storage;
 
 namespace ResumeAgad.App;
 
-/// <summary>Where the user picks what a resume shows, in what order and in what words. Nothing here changes their saved information.</summary>
+/// <summary>Where the user picks what a resume shows, in what order and words, and how it looks. Nothing here changes their saved information.</summary>
 public partial class ResumeScreen : UserControl
 {
     // About as tall as the top of a choice. Scrolling to an open one in full could move its top out of view.
@@ -15,6 +15,7 @@ public partial class ResumeScreen : UserControl
 
     private readonly ChoiceList _top;
     private readonly ChoiceList _sections;
+    private readonly IReadOnlyList<LookChoice> _look = LookChoice.CreateAll();
     private EditSession? _session;
     private string _resumeId = "";
 
@@ -25,6 +26,9 @@ public partial class ResumeScreen : UserControl
         _sections = new ChoiceList(Change, Move);
         TopList.ItemsSource = _top;
         SectionList.ItemsSource = _sections;
+        LookList.ItemsSource = _look;
+        foreach (var choice in _look)
+            choice.Picked += option => ChangeLook(option.Choose);
     }
 
     public void Open(EditSession session, Resume resume)
@@ -36,6 +40,7 @@ public partial class ResumeScreen : UserControl
         _top.Clear();
         _sections.Clear();
         ShowChoices(session.Data, resume);
+        ContentTab.IsSelected = true;
         Side.ScrollToTop();
     }
 
@@ -48,10 +53,36 @@ public partial class ResumeScreen : UserControl
 
         TopCard.Visibility = _top.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         NoSections.Visibility = _sections.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var choice in _look)
+            choice.Show(resume.Look);
+        OriginalLookButton.Visibility = resume.Look == new ResumeLook() ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Scrolls to what undo or redo showed, hid, moved or reworded.</summary>
+    /// <summary>Scrolls to what undo or redo showed, hid, moved, reworded or gave another look.</summary>
     public void Reveal(SavedData data, Resume before, Resume now)
+    {
+        var partMenuHadFocus = PartMenu.IsKeyboardFocusWithin;
+        var lookChanged = before.Look != now.Look;
+        (lookChanged ? LookTab : ContentTab).IsSelected = true;
+        if (partMenuHadFocus)
+            ((UIElement)PartMenu.SelectedItem).Focus();
+
+        if (lookChanged)
+            RevealLook(before.Look, now.Look);
+        else
+            RevealContent(data, before, now);
+    }
+
+    private void RevealLook(ResumeLook before, ResumeLook now)
+    {
+        // The lists do not exist on the screen until they are laid out.
+        UpdateLayout();
+        if (_look.FirstOrDefault(choice => choice.Differs(before, now)) is { } changed)
+            ((FrameworkElement)LookList.ItemContainerGenerator.ContainerFromItem(changed)).BringIntoView();
+    }
+
+    private void RevealContent(SavedData data, Resume before, Resume now)
     {
         var moved = IdsInOrder(data, before).Zip(IdsInOrder(data, now)).Where(ids => ids.First != ids.Second).Select(ids => ids.Second);
         var changed = before.HiddenIds.SymmetricExcept(now.HiddenIds).Union(moved).Union(Reworded(before, now));
@@ -63,6 +94,24 @@ public partial class ResumeScreen : UserControl
         UpdateLayout();
         if (FindElementFor(this, choice) is { } row)
             row.BringIntoView(new Rect(0, 0, row.ActualWidth, Math.Min(row.ActualHeight, HeaderHeight)));
+    }
+
+    private void PartMenu_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // This also runs while the screen is being created, before its parts exist.
+        if (!IsInitialized)
+            return;
+
+        ContentSide.Visibility = ContentTab.IsSelected ? Visibility.Visible : Visibility.Collapsed;
+        LookSide.Visibility = LookTab.IsSelected ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OriginalLook_Click(object sender, RoutedEventArgs e)
+    {
+        ChangeLook(_ => new ResumeLook());
+
+        // The button goes away, so the focus moves to the first list.
+        FindVisible<ComboBox>(LookList)?.Focus();
     }
 
     private void Reword_Click(object sender, RoutedEventArgs e)
@@ -93,6 +142,9 @@ public partial class ResumeScreen : UserControl
 
     private void Change(Func<Resume, Resume> change, string? typingIn = null) =>
         _session?.ChangeResume(_resumeId, change, typingIn);
+
+    private void ChangeLook(Func<ResumeLook, ResumeLook> change) =>
+        Change(resume => resume with { Look = change(resume.Look) });
 
     private void Move(string id, string otherId) =>
         _session?.ChangeResume(_resumeId, resume => resume.MoveTo(id, otherId, _session.Data));

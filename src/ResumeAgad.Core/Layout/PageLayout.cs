@@ -24,6 +24,6 @@ public record PlacedRule(double X, double Y, double Width, double Thickness, str
 
 /// <param name="Color">A hex color, such as #111827.</param>
 /// <param name="Link">The address to open when the text is clicked, or null.</param>
-public record TextStyle(FontFace Face, double Size, string Color, string? Link = null);
+public record TextStyle(ResumeFont Font, FontFace Face, double Size, string Color, string? Link = null);
 
 public enum FontFace { Regular, Bold, Italic }
