@@ -15,6 +15,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="Fonts\*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Fonts\LICENSE.txt" Link="licenses\Barlow fonts\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\ResumeAgad.Core\Fonts\LICENSE.txt" Link="licenses\Liberation fonts\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
