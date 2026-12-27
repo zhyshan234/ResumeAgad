@@ -4,10 +4,53 @@
              xmlns:local="clr-namespace:ResumeAgad.App">
 
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleIf" />
+
+        <!-- Opens the boxes for rewording. Facts such as jobs and contact details have none, so they get no pencil. -->
+        <Style x:Key="PencilButton" TargetType="ToggleButton" BasedOn="{StaticResource IconToggle}">
+            <Setter Property="Content" Value="{StaticResource Pencil}" />
+            <Setter Property="Tag" Value="Pencil" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,2,0,2" />
+            <Setter Property="IsChecked" Value="{Binding IsRewording}" />
+            <Setter Property="ToolTip" Value="Reword" />
+            <Setter Property="AutomationProperties.Name" Value="Reword" />
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding Name}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Texts.Count}" Value="0">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The boxes for rewording, and a mark on each text that this resume words in its own way. -->
+        <DataTemplate x:Key="ChoiceWording" DataType="{x:Type local:Choice}">
+            <ItemsControl ItemsSource="{Binding Texts}" Focusable="False" Margin="42,0,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:Wording}">
+                        <StackPanel>
+                            <ContentControl Content="{Binding Field}" Focusable="False" Margin="0,-6,0,6"
+                                            Visibility="{Binding DataContext.IsRewording, Converter={StaticResource VisibleIf},
+                                                         RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                            <WrapPanel Margin="0,0,0,8" Visibility="{Binding IsReworded, Converter={StaticResource VisibleIf}}">
+                                <Border Background="{StaticResource LightGoldBrush}" Padding="6,1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Mark}" FontWeight="SemiBold" />
+                                </Border>
+                                <Button Content="Use saved wording" Click="UseSaved_Click" Style="{StaticResource LinkButton}"
+                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        Margin="4,0,0,0" AutomationProperties.HelpText="{Binding Mark}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+
         <!-- Choices that cannot move have no buttons, such as contact details or the only job in a section. -->
         <Style x:Key="ChoiceMoves" TargetType="local:MoveButtons">
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="8,2,0,2" />
+            <Setter Property="Margin" Value="4,2,0,2" />
             <Style.Triggers>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
@@ -31,6 +74,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <CheckBox IsChecked="{Binding IsShown}" Style="{StaticResource TickBox}"
                                           AutomationProperties.Name="{Binding Name, StringFormat=Show {0}}" />
@@ -39,8 +83,10 @@
                                               ContentTemplate="{TemplateBinding HeaderTemplate}"
                                               IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                                               AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Status}" />
-                                <local:MoveButtons Grid.Column="2" Style="{StaticResource ChoiceMoves}" />
+                                <ToggleButton Grid.Column="2" Click="Reword_Click" Style="{StaticResource PencilButton}" />
+                                <local:MoveButtons Grid.Column="3" Style="{StaticResource ChoiceMoves}" />
                             </Grid>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ChoiceWording}" Focusable="False" />
                             <ContentPresenter x:Name="Inside" Margin="24,0,0,8" Visibility="Collapsed" />
                         </StackPanel>
                         <ControlTemplate.Triggers>
@@ -73,6 +119,17 @@
                 <DataTrigger Binding="{Binding IsShown}" Value="False">
                     <Setter TargetName="NameText" Property="Foreground" Value="{StaticResource SoftInkBrush}" />
                 </DataTrigger>
+                <!-- While a text is in its box, it is not repeated here. -->
+                <DataTrigger Binding="{Binding IsRewording}" Value="True">
+                    <Setter TargetName="DetailText" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsRewording}" Value="True" />
+                        <Condition Binding="{Binding Level}" Value="Point" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="NameText" Property="Text" Value="Point" />
+                </MultiDataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
@@ -92,11 +149,19 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <CheckBox Content="{Binding}" ContentTemplate="{StaticResource ChoiceText}"
                               IsChecked="{Binding IsShown}" Style="{StaticResource TickBox}"
                               AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Detail}" />
-                    <local:MoveButtons Grid.Column="1" Style="{StaticResource ChoiceMoves}" />
+                    <ToggleButton Grid.Column="1" Click="Reword_Click" Style="{StaticResource PencilButton}" />
+                    <local:MoveButtons Grid.Column="2" Style="{StaticResource ChoiceMoves}" />
+                    <ContentControl Grid.Row="1" Grid.ColumnSpan="3" Content="{Binding}"
+                                    ContentTemplate="{StaticResource ChoiceWording}" Focusable="False" />
                 </Grid>
                 <Expander x:Name="WithParts" Header="{Binding}" HeaderTemplate="{StaticResource ChoiceHeader}"
                           IsExpanded="{Binding IsOpen}" Style="{StaticResource ChoiceBox}"
@@ -119,7 +184,7 @@
         <StackPanel Margin="24,22,24,24">
             <Label Content="MY RESUME" Style="{StaticResource PageTitle}"
                    AutomationProperties.Name="My resume" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="Tick what this resume should show, and use the arrows to change the order. My information stays the same."
+            <TextBlock Text="Tick what this resume should show, use the arrows to change the order, and use the pencils to reword text. My information stays the same, and it is where you change job titles, employers, dates and degrees."
                        Style="{StaticResource SoftText}" Margin="0,12,0,18" />
 
             <Border x:Name="TopCard" Background="{StaticResource CardBrush}" Padding="16,14,16,10" Margin="0,0,0,14">

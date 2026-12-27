@@ -153,8 +153,8 @@
         </Style.Triggers>
     </Style>
 
-    <!-- A small square button. Its content is one of the arrow shapes below. -->
-    <Style x:Key="IconButton" TargetType="Button">
+    <!-- A small square button. Its content is one of the shapes below. -->
+    <Style x:Key="IconButton" TargetType="ButtonBase">
         <Setter Property="Width" Value="40" />
         <Setter Property="Height" Value="40" />
         <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
@@ -162,7 +162,7 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource OuterFocusOutline}" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="Button">
+                <ControlTemplate TargetType="ButtonBase">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource TealBrush}" BorderThickness="2">
                         <Path Data="{TemplateBinding Content}" Stroke="{TemplateBinding Foreground}" StrokeThickness="2.5"
                               HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -181,8 +181,41 @@
         </Style.Triggers>
     </Style>
 
+    <!-- An icon button that stays pressed while what it opened is open. -->
+    <Style x:Key="IconToggle" TargetType="ToggleButton" BasedOn="{StaticResource IconButton}">
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{StaticResource TealBrush}" />
+                <Setter Property="Foreground" Value="White" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- For a small action beside text. -->
+    <Style x:Key="LinkButton" TargetType="Button">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TealBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusOutline}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <!-- The background makes the space around the words clickable too. -->
+                    <Border Background="Transparent" Padding="6,4">
+                        <TextBlock Text="{TemplateBinding Content}" TextDecorations="Underline" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Geometry x:Key="UpArrow">M6,14 V0 M0,6 L6,0 12,6</Geometry>
     <Geometry x:Key="DownArrow">M6,0 V14 M0,8 L6,14 12,8</Geometry>
+    <Geometry x:Key="Pencil">M1,15 L2,11 11,2 14,5 5,14 Z</Geometry>
     <Geometry x:Key="UndoArrow">M5,0 L0,5 5,10 M0,5 H11 A4.5,4.5 0 0 1 11,14 H5</Geometry>
     <Geometry x:Key="RedoArrow">M11,0 L16,5 11,10 M16,5 H5 A4.5,4.5 0 0 0 5,14 H11</Geometry>
 

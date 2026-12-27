@@ -252,6 +252,32 @@ public sealed class EditSessionTests : IDisposable
     }
 
     [Fact]
+    public void Rewording_is_saved_changes_only_that_resume_and_is_undone_in_one_step()
+    {
+        var before = SampleData.Create();
+        var summary = RewordableText.TextOf(before.Sections[0]);
+        foreach (var text in new[] { "N", "Ne", "New" })
+            _session.ChangeResume("r1", resume => summary.Reword(resume, text), typingIn: "summary");
+
+        Assert.True(_session.TrySave());
+        Assert.Equal("New", summary.In(Loaded().Resumes[0]));
+        Assert.Equivalent(before.Profile, Loaded().Profile, strict: true);
+        Assert.Equivalent(before.Sections, Loaded().Sections, strict: true);
+        Assert.Equivalent(before.Resumes[1], Loaded().Resumes[1], strict: true);
+
+        _session.ChangeResume("r1", summary.UseSaved);
+        Assert.False(summary.IsRewordedIn(_session.Data.Resumes[0]));
+
+        _session.Undo();
+        Assert.Equal("New", summary.In(_session.Data.Resumes[0]));
+
+        _session.Undo();
+        Assert.False(_session.CanUndo);
+        Assert.True(_session.TrySave());
+        Assert.Equivalent(before, Loaded(), strict: true);
+    }
+
+    [Fact]
     public void Each_choice_is_undone_and_redone_on_its_own()
     {
         var before = _session.Data;
