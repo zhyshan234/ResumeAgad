@@ -75,6 +75,25 @@ public sealed class EditSessionTests : IDisposable
     }
 
     [Fact]
+    public void The_example_can_be_changed_but_is_never_saved()
+    {
+        Rename("Sam Sample");
+        Assert.True(_session.TrySave());
+        var example = new EditSession(store: null, SampleData.Create());
+
+        example.ChangeProfile(profile => profile with { Name = "Changed example" });
+
+        Assert.Equal("Changed example", example.Data.Profile.Name);
+        Assert.False(example.HasUnsavedChanges);
+        Assert.True(example.TrySave());
+        Assert.Equal("Sam Sample", Loaded().Profile.Name);
+
+        example.Undo();
+        Assert.Equal("Alex Sample", example.Data.Profile.Name);
+        Assert.False(example.HasUnsavedChanges);
+    }
+
+    [Fact]
     public void Links_can_be_added_changed_and_deleted()
     {
         _session.ChangeProfile(profile => profile

@@ -4,7 +4,8 @@ namespace ResumeAgad.Core.Storage;
 /// The user's information while the app is open. Changes stay here until they are saved, even if a save fails.
 /// They can be undone until the app closes.
 /// </summary>
-public class EditSession(DataStore store, SavedData data)
+/// <param name="store">Where changes are saved, or null for the example, which is never saved.</param>
+public class EditSession(DataStore? store, SavedData data)
 {
     // The data never changes in place, so each step can keep all of it and share the parts that stayed the same.
     private readonly Stack<SavedData> _undoSteps = new();
@@ -60,14 +61,14 @@ public class EditSession(DataStore store, SavedData data)
     private void Replace(SavedData data)
     {
         Data = data;
-        HasUnsavedChanges = true;
+        HasUnsavedChanges = store is not null;
         Changed?.Invoke();
     }
 
     /// <summary>Saves any changes. False means Windows could not write the file, so it is worth trying again later.</summary>
     public bool TrySave()
     {
-        if (!HasUnsavedChanges)
+        if (store is null || !HasUnsavedChanges)
             return true;
 
         try

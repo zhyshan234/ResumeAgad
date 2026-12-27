@@ -8,6 +8,9 @@ public record PageLayout(ImmutableList<Page> Pages)
     // A4
     public const double PageWidth = 595.28;
     public const double PageHeight = 841.89;
+
+    /// <summary>Whether there is nothing on the pages, because nothing has been entered yet.</summary>
+    public bool IsBlank => Pages.All(page => page.Texts.IsEmpty);
 }
 
 /// <summary>One page. The texts are in reading order.</summary>

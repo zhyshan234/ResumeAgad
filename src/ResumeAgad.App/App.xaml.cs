@@ -1,7 +1,6 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using ResumeAgad.Core;
 using ResumeAgad.Core.Storage;
 
 namespace ResumeAgad.App;
@@ -33,8 +32,8 @@ public partial class App : Application
                 MessageBoxImage.Information);
             Shutdown();
         }
-        else if (OpenSavedData() is { } data)
-            new MainWindow(new EditSession(_store, data)).Show();
+        else if (FindSavedData() is { } found)
+            new MainWindow(_store, (found as LoadResult.Loaded)?.Data).Show();
         else
             Shutdown();
     }
@@ -47,17 +46,16 @@ public partial class App : Application
     }
 
     // Null means the app should close, and the message shown has said why.
-    private SavedData? OpenSavedData()
+    private LoadResult? FindSavedData()
     {
         try
         {
             return _store.Load() switch
             {
-                LoadResult.Loaded loaded => loaded.Data,
                 LoadResult.Damaged { NewestCopy: { } copy } => OfferCopy(copy),
                 LoadResult.Damaged => OfferNewStart(),
                 LoadResult.FromNewerVersion => ExplainNewerVersion(),
-                _ => SampleData.Create(),
+                var found => found,
             };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -71,7 +69,7 @@ public partial class App : Application
         }
     }
 
-    private SavedData? OfferCopy(SavedCopy copy)
+    private LoadResult? OfferCopy(SavedCopy copy)
     {
         var answer = MessageBox.Show(
             $"The file with your information is damaged or missing, but ResumeAgad kept a copy from {copy.SavedAt:f}.\n\nOpen that copy? Changes made after it will be missing. If you choose No, ResumeAgad closes and nothing is changed.",
@@ -83,10 +81,10 @@ public partial class App : Application
 
         _store.SetAsideDamagedFile();
         _store.Save(copy.Data);
-        return copy.Data;
+        return new LoadResult.Loaded(copy.Data);
     }
 
-    private SavedData? OfferNewStart()
+    private LoadResult? OfferNewStart()
     {
         var answer = MessageBox.Show(
             $"The file with your information is damaged, and there is no copy that can be opened.\n\nStart again without it? The damaged file will be renamed and kept in this folder:\n{DataStore.DefaultFolder}\n\nIf you choose No, ResumeAgad closes and nothing is changed.",
@@ -98,10 +96,10 @@ public partial class App : Application
             return null;
 
         _store.SetAsideDamagedFile();
-        return SampleData.Create();
+        return new LoadResult.NothingSaved();
     }
 
-    private static SavedData? ExplainNewerVersion()
+    private static LoadResult? ExplainNewerVersion()
     {
         MessageBox.Show(
             "Your information was saved by a newer version of ResumeAgad, so this version cannot open it. The file has not been changed.\n\nInstall the newest version to use it:\ngithub.com/zhyshan234/ResumeAgad/releases",

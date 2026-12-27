@@ -22,17 +22,19 @@
                     <TextBlock Text="RESUMEAGAD" Style="{StaticResource TitleText}"
                                AutomationProperties.Name="ResumeAgad" VerticalAlignment="Center" Margin="10,0,16,0" />
                 </StackPanel>
-                <Button DockPanel.Dock="Right" Content="_Save as PDF" Click="SaveAsPdf_Click"
-                        Style="{StaticResource MainButton}" />
-                <Button x:Name="RedoButton" DockPanel.Dock="Right" Content="{StaticResource RedoArrow}" Click="Redo_Click"
-                        Style="{StaticResource IconButton}" IsEnabled="False" Margin="6,0,16,0"
-                        ToolTip="Redo (Ctrl+Y)" AutomationProperties.Name="Redo" AutomationProperties.AcceleratorKey="Ctrl+Y" />
-                <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="{StaticResource UndoArrow}" Click="Undo_Click"
-                        Style="{StaticResource IconButton}" IsEnabled="False"
-                        ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" AutomationProperties.AcceleratorKey="Ctrl+Z" />
-                <TextBlock x:Name="SavedMessage" Foreground="{StaticResource SoftInkBrush}" FontWeight="SemiBold"
-                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
-                           TextTrimming="CharacterEllipsis" />
+                <DockPanel x:Name="Tools">
+                    <Button DockPanel.Dock="Right" Content="_Save as PDF" Click="SaveAsPdf_Click"
+                            Style="{StaticResource MainButton}" />
+                    <Button x:Name="RedoButton" DockPanel.Dock="Right" Content="{StaticResource RedoArrow}" Click="Redo_Click"
+                            Style="{StaticResource IconButton}" IsEnabled="False" Margin="6,0,16,0"
+                            ToolTip="Redo (Ctrl+Y)" AutomationProperties.Name="Redo" AutomationProperties.AcceleratorKey="Ctrl+Y" />
+                    <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="{StaticResource UndoArrow}" Click="Undo_Click"
+                            Style="{StaticResource IconButton}" IsEnabled="False"
+                            ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" AutomationProperties.AcceleratorKey="Ctrl+Z" />
+                    <TextBlock x:Name="SavedMessage" Foreground="{StaticResource SoftInkBrush}" FontWeight="SemiBold"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
+                               TextTrimming="CharacterEllipsis" />
+                </DockPanel>
             </DockPanel>
         </Border>
 
@@ -47,6 +49,19 @@
             </DockPanel>
         </Border>
 
-        <local:InformationScreen x:Name="Information" />
+        <Border x:Name="ExampleMessage" DockPanel.Dock="Top" Background="{StaticResource GoldBrush}" Padding="24,10"
+                Visibility="Collapsed">
+            <DockPanel>
+                <Button x:Name="OwnButton" DockPanel.Dock="Right" Click="Own_Click"
+                        Style="{StaticResource SecondButton}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Text="This is an example of a made-up person. You can try things here, but changes to it are not kept." />
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <local:WelcomeScreen x:Name="Welcome" StartChosen="OpenOwn" ExampleChosen="OpenExample" />
+            <local:InformationScreen x:Name="Information" ExampleChosen="OpenExample" />
+        </Grid>
     </DockPanel>
 </Window>

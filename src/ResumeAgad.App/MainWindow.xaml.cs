@@ -22,35 +22,105 @@ public partial class MainWindow : Window
     // A resume with no choices made shows everything that is saved.
     private static readonly Resume Everything = new() { Id = "" };
 
-    private readonly EditSession _session;
+    private readonly DataStore _store;
     private readonly DispatcherTimer _saveTimer = new();
+
+    // The user's own information, or null until they start. It stays here while they look at the example.
+    private EditSession? _own;
+
+    // What the window shows: the user's own information or the example.
+    private EditSession _session;
     private PageLayout _layout;
 
-    public MainWindow(EditSession session)
+    /// <param name="saved">The user's saved information, or null if they have none yet.</param>
+    public MainWindow(DataStore store, SavedData? saved)
     {
         InitializeComponent();
 
-        _session = session;
-        _session.Changed += Session_Changed;
+        _store = store;
         _saveTimer.Tick += (_, _) => SaveChanges();
 
-        Information.Open(session);
+        if (saved is not null)
+            _own = new EditSession(store, saved);
+
+        // Without saved information, the welcome screen covers the example until the user chooses.
+        Open(_own ?? NewExample());
+        ShowWelcome(_own is null);
+    }
+
+    private bool ShowsExample => _session != _own;
+
+    private static EditSession NewExample() => new(store: null, SampleData.Create());
+
+    private void OpenOwn()
+    {
+        _own ??= new EditSession(_store, StartingData.Create());
+        Open(_own);
+        ShowWelcome(false);
+        Information.FocusForm();
+    }
+
+    private void OpenExample()
+    {
+        if (_own?.HasUnsavedChanges == true)
+            SaveChanges();
+
+        Open(NewExample());
+        ShowWelcome(false);
+        Information.FocusForm();
+    }
+
+    private void Own_Click(object sender, RoutedEventArgs e) => OpenOwn();
+
+    [MemberNotNull(nameof(_session), nameof(_layout))]
+    private void Open(EditSession session)
+    {
+        if (_session is not null)
+            _session.Changed -= Session_Changed;
+
+        _session = session;
+        _session.Changed += Session_Changed;
+
+        Information.Open(session, ShowsExample);
         ShowPreview();
+        ShowUndoAndRedo();
+        SavedMessage.Text = session.HasUnsavedChanges ? "Not saved" : "";
+    }
+
+    private void ShowWelcome(bool show)
+    {
+        Welcome.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Information.Visibility = Tools.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        ExampleMessage.Visibility = ShowsExample && !show ? Visibility.Visible : Visibility.Collapsed;
+        OwnButton.Content = _own is null ? "Start with my _own" : "Back to my _own";
+        ShowLogoAndName();
     }
 
     // In a narrow window, the saved message needs the room more than the logo and name, which the title bar also shows.
-    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        LogoAndName.Visibility = ActualWidth >= WidthForLogoAndName ? Visibility.Visible : Visibility.Collapsed;
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ShowLogoAndName();
+
+    private void ShowLogoAndName() =>
+        LogoAndName.Visibility = ActualWidth >= WidthForLogoAndName || Welcome.Visibility == Visibility.Visible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     private void Session_Changed()
     {
         ShowPreview();
-        UndoButton.IsEnabled = _session.CanUndo;
-        RedoButton.IsEnabled = _session.CanRedo;
+        ShowUndoAndRedo();
+
+        if (ShowsExample)
+            return;
 
         // Starting the timer again on every change means it saves once the user stops typing for a moment.
         SavedMessage.Text = "Saving…";
         StartSaveTimer(PauseBeforeSaving);
+    }
+
+    private void ShowUndoAndRedo()
+    {
+        UndoButton.IsEnabled = _session.CanUndo;
+        RedoButton.IsEnabled = _session.CanRedo;
     }
 
     private void Undo_Click(object sender, RoutedEventArgs e) => Step(_session.Undo, UndoButton, RedoButton);
@@ -86,8 +156,11 @@ public partial class MainWindow : Window
     private bool SaveChanges()
     {
         _saveTimer.Stop();
-        var saved = _session.TrySave();
-        SavedMessage.Text = saved ? "Saved" : "Not saved";
+        var saved = _own is null || _own.TrySave();
+
+        // The example is not saved, so it must not look as if it were.
+        if (!ShowsExample)
+            SavedMessage.Text = saved ? "Saved" : "Not saved";
 
         if (saved)
         {
@@ -119,7 +192,7 @@ public partial class MainWindow : Window
     {
         base.OnClosing(e);
 
-        if (!_session.HasUnsavedChanges || SaveChanges())
+        if (_own is not { HasUnsavedChanges: true } || SaveChanges())
             return;
 
         var answer = MessageBox.Show(
