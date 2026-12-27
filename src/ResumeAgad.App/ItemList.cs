@@ -19,9 +19,6 @@ public abstract class ListItem(string id) : INotifyPropertyChanged
 
     public abstract string DeleteText { get; }
 
-    /// <summary>What to ask before deleting, or null to delete right away.</summary>
-    public virtual string? DeleteQuestion => null;
-
     public bool CanMoveUp
     {
         get => _canMoveUp;

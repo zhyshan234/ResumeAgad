@@ -183,6 +183,129 @@ public sealed class EditSessionTests : IDisposable
         Assert.Equivalent(SampleData.Create().Sections, Loaded().Sections, strict: true);
     }
 
+    private void TypeName(params string[] texts)
+    {
+        foreach (var text in texts)
+            _session.ChangeProfile(profile => profile with { Name = text }, typingIn: "name");
+    }
+
+    private void TypeHeadline(params string[] texts)
+    {
+        foreach (var text in texts)
+            _session.ChangeProfile(profile => profile with { Headline = text }, typingIn: "headline");
+    }
+
+    [Fact]
+    public void Typing_in_one_field_is_one_step()
+    {
+        var before = _session.Data;
+        TypeName("S", "Sa", "Sam");
+
+        _session.Undo();
+        Assert.Same(before, _session.Data);
+        Assert.False(_session.CanUndo);
+
+        _session.Redo();
+        Assert.Equal("Sam", _session.Data.Profile.Name);
+        Assert.False(_session.CanRedo);
+    }
+
+    [Fact]
+    public void Typing_in_another_field_is_another_step()
+    {
+        var before = _session.Data.Profile;
+        TypeName("S", "Sam");
+        TypeHeadline("C", "Cook");
+        TypeName("Sami");
+
+        _session.Undo();
+        Assert.Equal(("Sam", "Cook"), (_session.Data.Profile.Name, _session.Data.Profile.Headline));
+
+        _session.Undo();
+        Assert.Equal(("Sam", before.Headline), (_session.Data.Profile.Name, _session.Data.Profile.Headline));
+
+        _session.Undo();
+        Assert.Equal(before, _session.Data.Profile);
+    }
+
+    [Fact]
+    public void Typing_after_undo_is_a_new_step()
+    {
+        TypeName("Sam");
+        TypeHeadline("Cook");
+        _session.Undo();
+        TypeName("Sami");
+
+        _session.Undo();
+
+        Assert.Equal("Sam", _session.Data.Profile.Name);
+    }
+
+    [Fact]
+    public void Deleting_can_be_undone_and_redone()
+    {
+        var before = _session.Data;
+        _session.ChangeSection("experience", section => section.ChangeEntry("j1", job => job.DeletePoint("j1a")));
+        _session.ChangeSection("experience", section => section.DeleteEntry("j2"));
+        _session.ChangeProfile(profile => profile.DeleteLink("l1"));
+        _session.DeleteSection("projects");
+        var after = _session.Data;
+
+        for (var step = 0; step < 4; step++)
+            _session.Undo();
+        Assert.Same(before, _session.Data);
+
+        for (var step = 0; step < 4; step++)
+            _session.Redo();
+        Assert.Same(after, _session.Data);
+    }
+
+    [Fact]
+    public void A_new_change_clears_what_could_be_redone()
+    {
+        TypeName("Sam");
+        _session.Undo();
+        Assert.True(_session.CanRedo);
+
+        TypeHeadline("Cook");
+
+        Assert.False(_session.CanRedo);
+        _session.Redo();
+        Assert.Equal("Cook", _session.Data.Profile.Headline);
+    }
+
+    [Fact]
+    public void Undone_and_redone_results_are_announced_and_saved()
+    {
+        var before = SampleData.Create();
+        _session.DeleteSection("projects");
+        Assert.True(_session.TrySave());
+        var announced = 0;
+        _session.Changed += () => announced++;
+
+        _session.Undo();
+        Assert.True(_session.HasUnsavedChanges);
+        Assert.True(_session.TrySave());
+        Assert.Equivalent(before, Loaded(), strict: true);
+
+        _session.Redo();
+        Assert.True(_session.TrySave());
+        Assert.DoesNotContain(Loaded().Sections, section => section.Id == "projects");
+        Assert.Equal(2, announced);
+    }
+
+    [Fact]
+    public void With_nothing_to_undo_or_redo_nothing_happens()
+    {
+        var before = _session.Data;
+
+        _session.Undo();
+        _session.Redo();
+
+        Assert.Same(before, _session.Data);
+        Assert.False(_session.HasUnsavedChanges);
+    }
+
     [Fact]
     public void Deleting_something_a_resume_uses_leaves_the_resume_working()
     {

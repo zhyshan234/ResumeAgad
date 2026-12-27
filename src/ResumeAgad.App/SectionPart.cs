@@ -15,7 +15,7 @@ public abstract class SectionPart : InformationPart
         _isOn = saved.IsOn;
         Id = saved.Id;
         IsOwn = saved.Kind == SectionKind.Custom;
-        NameField = new("Section name", saved.Title, text => Change(section => section with { Title = text }));
+        NameField = new("Section name", saved.Title, text => Change(section => section with { Title = text }, typingIn: $"{Id} name"));
         NameField.PropertyChanged += (_, _) => Announce(nameof(Title));
     }
 
@@ -37,25 +37,27 @@ public abstract class SectionPart : InformationPart
         {
             _isOn = value;
             Change(section => section with { IsOn = value });
-            Announce(nameof(IsOn));
-            Announce(nameof(IsInMenu));
+            AnnounceIsOn();
         }
     }
 
-    /// <summary>What to ask before deleting, or null to delete right away.</summary>
-    public string? DeleteQuestion
+    /// <summary>Makes the form match the saved information after undo or redo.</summary>
+    public virtual void Show(Section saved)
     {
-        get
-        {
-            if (Entries is { Count: > 0 })
-                return $"Delete “{Title}” and everything in it? You cannot undo this.";
-
-            return string.IsNullOrWhiteSpace(NameField.Text) ? null : $"Delete “{Title}”? You cannot undo this.";
-        }
+        NameField.Show(saved.Title);
+        _isOn = saved.IsOn;
+        AnnounceIsOn();
     }
 
     public static SectionPart From(EditSession session, Section saved) =>
         saved.Kind == SectionKind.Text ? new TextPart(session, saved) : new EntriesPart(session, saved);
 
-    protected void Change(Func<Section, Section> change) => _session.ChangeSection(Id, change);
+    protected void Change(Func<Section, Section> change, string? typingIn = null) =>
+        _session.ChangeSection(Id, change, typingIn);
+
+    private void AnnounceIsOn()
+    {
+        Announce(nameof(IsOn));
+        Announce(nameof(IsInMenu));
+    }
 }

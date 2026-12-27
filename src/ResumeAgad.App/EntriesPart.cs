@@ -32,22 +32,27 @@ public class EntriesPart : SectionPart
         Entries.Add(form);
     }
 
+    public override void Show(Section saved)
+    {
+        base.Show(saved);
+        Entries.Show(saved.Entries, (form, entry) => form.Id == entry.Id, (form, entry) => ((EntryForm)form).Show(entry), FormFor);
+    }
+
     private EntryForm FormFor(Entry saved) =>
-        new(Kind, saved, change => Change(section => section.ChangeEntry(saved.Id, change)));
+        new(Kind, saved, (change, typingIn) => Change(section => section.ChangeEntry(saved.Id, change), typingIn));
 }
 
 /// <summary>One job, project or other entry, with its points.</summary>
 public class EntryForm : ListItem
 {
-    private readonly Action<Func<Entry, Entry>> _change;
+    private readonly ChangeSaved<Entry> _change;
     private bool _isOpen;
 
-    public EntryForm(EntryKind kind, Entry saved, Action<Func<Entry, Entry>> change) : base(saved.Id)
+    public EntryForm(EntryKind kind, Entry saved, ChangeSaved<Entry> change) : base(saved.Id)
     {
         _change = change;
         Kind = kind;
-        Fields = [.. kind.Texts.Select(part =>
-            new TextField(part.Label, part.Read(saved), text => change(entry => part.Change(entry, text))) { IsLong = part.IsLong })];
+        Fields = [.. kind.Texts.Select(text => text.FieldFor(saved.Id, saved, change))];
         Points = new ItemList(
             saved.Points.Select(FormFor),
             (id, places) => change(entry => entry.MovePoint(id, places)),
@@ -75,20 +80,6 @@ public class EntryForm : ListItem
 
     public override string DeleteText => $"Delete {Kind.Name}";
 
-    public override string? DeleteQuestion
-    {
-        get
-        {
-            var texts = Fields.Select(part => part.Text).Concat(Points.Select(point => point.Name));
-            if (texts.All(string.IsNullOrWhiteSpace))
-                return null;
-
-            return Points.Count > 0
-                ? $"Delete “{Name}” and its points? You cannot undo this."
-                : $"Delete “{Name}”? You cannot undo this.";
-        }
-    }
-
     public void AddPoint()
     {
         var point = new Point { Id = Guid.NewGuid().ToString() };
@@ -96,8 +87,17 @@ public class EntryForm : ListItem
         Points.Add(FormFor(point));
     }
 
+    /// <summary>Makes the form match the saved information after undo or redo.</summary>
+    public void Show(Entry saved)
+    {
+        Fields.Show(Kind.Texts, saved);
+        Points.Show(saved.Points, (form, point) => form.Id == point.Id, (form, point) => ((PointForm)form).Field.Show(point.Text), FormFor);
+    }
+
     private PointForm FormFor(Point saved) => new(saved.Id, new TextField(
-        Kind.PointsTitle ?? "", saved.Text, text => _change(entry => entry.ChangePoint(saved.Id, point => point with { Text = text })))
+        Kind.PointsTitle ?? "",
+        saved.Text,
+        text => _change(entry => entry.ChangePoint(saved.Id, point => point with { Text = text }), typingIn: saved.Id))
     {
         IsLong = true,
         ShowsLabel = false,

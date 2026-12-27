@@ -24,11 +24,7 @@ public partial class SectionsForm : UserControl
 
     private void DeleteSection_Click(object sender, RoutedEventArgs e)
     {
-        var section = (SectionPart)((FrameworkElement)sender).DataContext;
-        if (section.DeleteQuestion is { } question && !ItemButtons.IsSure(this, question, "Delete section"))
-            return;
-
-        Part.DeleteSection(section);
+        Part.DeleteSection((SectionPart)((FrameworkElement)sender).DataContext);
 
         // The button that had the focus is gone.
         AddSectionButton.Focus();

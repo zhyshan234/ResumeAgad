@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation.Peers;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using ResumeAgad.Core;
@@ -13,7 +14,7 @@ namespace ResumeAgad.App;
 
 public partial class MainWindow : Window
 {
-    private const double WidthForAppName = 520;
+    private const double WidthForLogoAndName = 580;
 
     private static readonly TimeSpan PauseBeforeSaving = TimeSpan.FromSeconds(0.5);
     private static readonly TimeSpan PauseBeforeRetrying = TimeSpan.FromSeconds(5);
@@ -37,17 +38,35 @@ public partial class MainWindow : Window
         ShowPreview();
     }
 
-    // In a narrow window, the saved message needs the room more than the name beside the logo.
+    // In a narrow window, the saved message needs the room more than the logo and name, which the title bar also shows.
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        AppName.Visibility = ActualWidth >= WidthForAppName ? Visibility.Visible : Visibility.Collapsed;
+        LogoAndName.Visibility = ActualWidth >= WidthForLogoAndName ? Visibility.Visible : Visibility.Collapsed;
 
     private void Session_Changed()
     {
         ShowPreview();
+        UndoButton.IsEnabled = _session.CanUndo;
+        RedoButton.IsEnabled = _session.CanRedo;
 
         // Starting the timer again on every change means it saves once the user stops typing for a moment.
         SavedMessage.Text = "Saving…";
         StartSaveTimer(PauseBeforeSaving);
+    }
+
+    private void Undo_Click(object sender, RoutedEventArgs e) => Step(_session.Undo, UndoButton, RedoButton);
+
+    private void Redo_Click(object sender, RoutedEventArgs e) => Step(_session.Redo, RedoButton, UndoButton);
+
+    private void Step(Action undoOrRedo, Button button, Button otherButton)
+    {
+        var buttonHadFocus = button.IsKeyboardFocused;
+        var before = _session.Data;
+        undoOrRedo();
+        Information.ShowChange(before, _session.Data);
+
+        // After the last step the button turns off, and a button that is off cannot keep the focus.
+        if (buttonHadFocus && !button.IsEnabled)
+            otherButton.Focus();
     }
 
     [MemberNotNull(nameof(_layout))]
@@ -68,7 +87,7 @@ public partial class MainWindow : Window
     {
         _saveTimer.Stop();
         var saved = _session.TrySave();
-        SavedMessage.Text = saved ? "Changes saved" : "Not saved";
+        SavedMessage.Text = saved ? "Saved" : "Not saved";
 
         if (saved)
         {
