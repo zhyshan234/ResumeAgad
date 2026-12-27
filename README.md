@@ -4,7 +4,21 @@
 
 ResumeAgad is a Windows app that helps job hunters make a resume for each job they apply for. They save their information once, choose and arrange what each resume shows, and save it as a PDF.
 
-> **Status:** early development. The app shows a sample resume and saves it as a PDF for now. See [what 1.0 will include](docs/product-brief.md).
+![The ResumeAgad window, with a preview of a made-up person's resume and a Save as PDF button](docs/images/app.png)
+
+> **Status:** early development. Version 0.1 shows a sample resume and saves it as a PDF. You cannot add your own information yet. See [what 1.0 will include](docs/product-brief.md) and [what has changed](CHANGELOG.md).
+
+## Install it
+
+You need 64-bit Windows 11. Windows 10 may work, but .NET 10 does not support its Home and Pro editions. You do not need .NET, Visual Studio or an administrator password.
+
+1. Open the [latest release](https://github.com/zhyshan234/ResumeAgad/releases/latest) and, under **Assets**, download the file that ends in `-setup.exe`.
+2. Open the file. It is not signed, so Windows may say it protected your PC. If you downloaded it from this page, choose **More info**, then **Run anyway**. PCs with Smart App Control turned on may block it. Do not turn that off to install the app.
+3. Follow the steps, then open ResumeAgad from the Start menu.
+
+To remove it, open Windows **Settings**, then **Apps**, then **Installed apps**, and uninstall ResumeAgad. PDFs you saved are kept.
+
+The licenses of the fonts, SkiaSharp and .NET are in the `licenses` folder where the app is installed.
 
 ## What it will do
 
@@ -14,7 +28,7 @@ ResumeAgad is a Windows app that helps job hunters make a resume for each job th
 - Save each version as a PDF, and keep an editable copy.
 - Work offline. Resumes stay on the user's own computer.
 
-## Run it
+## Run it from the code
 
 You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Visual Studio 2026 with the **.NET desktop development** workload includes it.
 
@@ -38,11 +52,9 @@ In Visual Studio, open `ResumeAgad.slnx`.
 dotnet build installer
 ```
 
-This makes `installer\bin\ResumeAgad-0.1.0-setup.exe`, which installs the app on 64-bit Windows. The other PC does not need .NET or Visual Studio. The version number comes from `Directory.Build.props`.
+This makes `installer\bin\ResumeAgad-0.1.0-setup.exe`. The version number comes from `Directory.Build.props`.
 
-- **Install:** open the setup file. It is not signed, so Windows may say it protected your PC. If you trust where the file came from, choose **More info**, then **Run anyway**. PCs with Smart App Control turned on may block it.
-- **Uninstall:** open Windows **Settings**, then **Apps**, then **Installed apps**, and remove ResumeAgad.
-- **Licenses:** the licenses of the fonts, SkiaSharp and .NET are in the `licenses` folder where the app is installed.
+The setup file includes the .NET version that came with your SDK, so update the SDK before making one to share.
 
 ## How the code is organized
 
