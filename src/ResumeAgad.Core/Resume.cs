@@ -1,0 +1,44 @@
+namespace ResumeAgad.Core;
+
+/// <summary>
+/// One resume's choices. It refers to the saved information by ID and never copies or changes it.
+/// </summary>
+public record Resume
+{
+    public required string Id { get; init; }
+    public string Name { get; init; } = "";
+    public string JobPosting { get; init; } = "";
+
+    /// <summary>IDs of the links, sections, entries and points this resume leaves out.</summary>
+    public ImmutableHashSet<string> HiddenIds { get; init; } = [];
+
+    public ImmutableList<string> SectionOrder { get; init; } = [];
+
+    /// <summary>The order of entries in a section, or points in an entry, by the ID of that section or entry.</summary>
+    public ImmutableDictionary<string, ImmutableList<string>> ItemOrder { get; init; } =
+        ImmutableDictionary<string, ImmutableList<string>>.Empty;
+
+    /// <summary>This resume's headline, or null to use the saved one.</summary>
+    public string? Headline { get; init; }
+
+    /// <summary>This resume's section titles, by section ID.</summary>
+    public ImmutableDictionary<string, string> SectionTitles { get; init; } =
+        ImmutableDictionary<string, string>.Empty;
+
+    /// <summary>This resume's wording of points, text sections and skill groups, by ID.</summary>
+    public ImmutableDictionary<string, string> Wording { get; init; } =
+        ImmutableDictionary<string, string>.Empty;
+
+    public Resume Hide(string id) => this with { HiddenIds = HiddenIds.Add(id) };
+
+    public Resume Show(string id) => this with { HiddenIds = HiddenIds.Remove(id) };
+
+    public Resume Reword(string id, string text) => this with { Wording = Wording.SetItem(id, text) };
+
+    public Resume UseSavedWording(string id) => this with { Wording = Wording.Remove(id) };
+
+    public Resume ReorderSections(params string[] ids) => this with { SectionOrder = [.. ids] };
+
+    public Resume ReorderItems(string parentId, params string[] ids) =>
+        this with { ItemOrder = ItemOrder.SetItem(parentId, [.. ids]) };
+}
