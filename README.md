@@ -4,9 +4,9 @@
 
 ResumeAgad is a Windows app that helps job hunters make a resume for each job they apply for. They save their information once, choose and arrange what each resume shows, and save it as a PDF.
 
-![The My information screen, with a made-up person's jobs on the left and a preview of the resume on the right](docs/images/app.png)
+![The My resume screen, with choices for a made-up person's resume on the left and a preview of it on the right](docs/images/app.png)
 
-> **Status:** early development. Version 0.2 saves your own information and makes one resume from it, which you can save as a PDF. You cannot choose what each resume shows yet. See [what 1.0 will include](docs/product-brief.md) and [what has changed](CHANGELOG.md).
+> **Status:** early development. Version 0.3 lets you tailor one resume from your saved information and save it as a PDF. You cannot keep several resumes yet. See [what 1.0 will include](docs/product-brief.md) and [what has changed](CHANGELOG.md).
 
 ## Install it
 
@@ -25,15 +25,17 @@ The licenses of the fonts, SkiaSharp and .NET are in the `licenses` folder where
 ## What it does now
 
 - Keeps jobs, projects, education, skills and other sections in one place, and saves changes automatically.
-- Shows the resume on A4 pages while you type, and saves it as a PDF that matches.
+- Lets you choose what your resume shows, change the order and reword text, without changing your saved information.
+- Changes the font, text size, line spacing, margins and heading color.
+- Shows the resume on A4 pages while you work, and saves it as a PDF that matches.
 - Undoes and redoes changes until you close the app.
 - Saves a backup file, and restores it on the same PC or another one.
 - Works offline. Your information stays on your own computer.
 
 ## What it will do
 
-- Show, hide, reorder and reword the saved information for each resume.
-- Save each version as a PDF, and keep an editable copy.
+- Keep a separate resume for each job, so you can change and save any of them again.
+- Keep a job posting beside the editor.
 - Set up the editor to follow an uploaded resume template or example.
 
 ## Run it from the code
@@ -60,7 +62,7 @@ In Visual Studio, open `ResumeAgad.slnx`.
 dotnet build installer
 ```
 
-This makes `installer\bin\ResumeAgad-0.2.0-setup.exe`. The version number comes from `Directory.Build.props`.
+This makes `installer\bin\ResumeAgad-0.3.0-setup.exe`. The version number comes from `Directory.Build.props`.
 
 The setup file includes the .NET version that came with your SDK, so update the SDK before making one to share.
 
