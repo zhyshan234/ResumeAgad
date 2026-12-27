@@ -37,6 +37,10 @@ public record Resume
 
     public Resume UseSavedWording(string id) => this with { Wording = Wording.Remove(id) };
 
+    /// <summary>The same choices, but with none of this resume's own wording.</summary>
+    public Resume WithSavedWording() =>
+        this with { Headline = null, SectionTitles = SectionTitles.Clear(), Wording = Wording.Clear() };
+
     public Resume ReorderSections(params string[] ids) => this with { SectionOrder = [.. ids] };
 
     public Resume ReorderItems(string parentId, params string[] ids) =>
