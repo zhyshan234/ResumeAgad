@@ -5,6 +5,17 @@ public record ResumeContent(Profile Profile, ImmutableList<Section> Sections)
 {
     public static ResumeContent From(SavedData data, Resume resume)
     {
+        var content = Arrange(data, resume);
+        return content with { Sections = content.Sections.RemoveAll(section => section.Text == "" && section.Entries.IsEmpty) };
+    }
+
+    /// <summary>
+    /// Everything the resume could show, in its own order and wording. This includes what it hides and sections with nothing in them.
+    /// </summary>
+    public static ResumeContent WithHidden(SavedData data, Resume resume) => Arrange(data, resume with { HiddenIds = [] });
+
+    private static ResumeContent Arrange(SavedData data, Resume resume)
+    {
         var profile = data.Profile with
         {
             Headline = resume.Headline ?? data.Profile.Headline,
@@ -13,8 +24,7 @@ public record ResumeContent(Profile Profile, ImmutableList<Section> Sections)
 
         var available = data.Sections.RemoveAll(section => !section.IsOn);
         var sections = Arrange(available, section => section.Id, resume.SectionOrder, resume.HiddenIds)
-            .Select(section => Apply(section, resume))
-            .Where(section => section.Text != "" || section.Entries.Count > 0);
+            .Select(section => Apply(section, resume));
 
         return new ResumeContent(profile, [.. sections]);
     }

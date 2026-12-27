@@ -1,0 +1,33 @@
+<UserControl x:Class="ResumeAgad.App.ResumePreview"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ResumeAgad.App">
+
+    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1,0,0,0">
+        <!-- UseLayoutRounding keeps the pages lined up with the screen's pixels, so their text stays sharp. -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" IsTabStop="True"
+                      FocusVisualStyle="{StaticResource FocusOutline}" AutomationProperties.Name="Resume preview">
+            <StackPanel Margin="24,22,24,0">
+                <DockPanel Margin="0,0,0,16">
+                    <Button x:Name="ChooseButton" DockPanel.Dock="Right" Content="_Choose what to show" Click="Choose_Click"
+                            Style="{StaticResource SecondButton}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="Heading" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock x:Name="PageCount" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+                <ItemsControl x:Name="PageList" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <!-- 796 is the width of A4 at actual size, plus the border. -->
+                            <Border MaxWidth="796" Margin="0,0,0,24"
+                                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                                <local:PagePreview Page="{Binding}" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

@@ -34,6 +34,9 @@ public class EditSession(DataStore? store, SavedData data)
 
     public void DeleteSection(string id) => Change(Data.DeleteSection(id));
 
+    /// <summary>Changes what one resume shows. The saved information stays the same.</summary>
+    public void ChangeResume(string id, Func<Resume, Resume> change) => Change(Data.ChangeResume(id, change));
+
     /// <summary>Replaces everything with the data from a backup. Like any other change, this can be undone.</summary>
     public void Restore(SavedData backup) => Change(backup);
 

@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using ResumeAgad.Core;
@@ -14,12 +15,17 @@ namespace ResumeAgad.App;
 
 public partial class MainWindow : Window
 {
-    private const double WidthForLogoAndName = 580;
+    private const double WidthForLogoAndName = 860;
+    private const double WidthForTabsBesideTools = 640;
+    private const double WidthForBothSides = 860;
+
+    private static readonly GridLength Hidden = new(0);
+    private static readonly GridLength Shared = new(1, GridUnitType.Star);
 
     private static readonly TimeSpan PauseBeforeSaving = TimeSpan.FromSeconds(0.5);
     private static readonly TimeSpan PauseBeforeRetrying = TimeSpan.FromSeconds(5);
 
-    // A resume with no choices made shows everything that is saved.
+    // A resume with no choices made shows everything that is saved. It is the preview beside My information.
     private static readonly Resume Everything = new() { Id = "" };
 
     private readonly DataStore _store;
@@ -49,6 +55,11 @@ public partial class MainWindow : Window
     }
 
     private bool ShowsExample => _session != _own;
+
+    private bool ShowsEditor => ResumeTab.IsSelected;
+
+    // The app makes one resume for now. Everyone starts with one, and nothing deletes it.
+    private Resume Resume => _session.Data.Resumes[0];
 
     private static EditSession NewExample() => new(store: null, SampleData.Create());
 
@@ -82,6 +93,9 @@ public partial class MainWindow : Window
         _session.Changed += Session_Changed;
 
         Information.Open(session, ShowsExample);
+        Editor.Open(session, Resume);
+        InformationTab.IsSelected = true;
+        SideMenu.SelectedIndex = 0;
         ShowPreview();
         ShowUndoAndRedo();
         SavedMessage.Text = session.HasUnsavedChanges ? "Not saved" : "";
@@ -90,22 +104,68 @@ public partial class MainWindow : Window
     private void ShowWelcome(bool show)
     {
         Welcome.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        Information.Visibility = Tools.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        Work.Visibility = ScreenMenu.Visibility = Tools.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         ExampleMessage.Visibility = ShowsExample && !show ? Visibility.Visible : Visibility.Collapsed;
         OwnButton.Content = _own is null ? "Start with my _own" : "Back to my _own";
-        ShowLogoAndName();
+        ArrangeHeader();
     }
 
-    // In a narrow window, the saved message needs the room more than the logo and name, which the title bar also shows.
-    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ShowLogoAndName();
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ArrangeHeader();
 
-    private void ShowLogoAndName() =>
+    // In a narrow window, the tabs and tools need the room more than the logo and name, which the title bar also shows.
+    private void ArrangeHeader()
+    {
         LogoAndName.Visibility = ActualWidth >= WidthForLogoAndName || Welcome.Visibility == Visibility.Visible
             ? Visibility.Visible
             : Visibility.Collapsed;
+        DockPanel.SetDock(ScreenMenu, ActualWidth >= WidthForTabsBesideTools ? Dock.Left : Dock.Top);
+    }
+
+    private void OpenEditor()
+    {
+        ResumeTab.IsSelected = true;
+        ResumeTab.Focus();
+    }
+
+    private void ScreenMenu_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // This also runs while the window is being created, before the screens exist.
+        if (!IsInitialized)
+            return;
+
+        Editor.Visibility = PdfButton.Visibility = ShowsEditor ? Visibility.Visible : Visibility.Collapsed;
+        Information.Visibility = ShowsEditor ? Visibility.Collapsed : Visibility.Visible;
+        ShowPreview();
+    }
+
+    private void Work_SizeChanged(object sender, SizeChangedEventArgs e) => ShowSides();
+
+    private void SideMenu_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsInitialized)
+            ShowSides();
+    }
+
+    private void ShowSides()
+    {
+        var bothFit = Work.ActualWidth >= WidthForBothSides;
+        var previewChosen = SideMenu.SelectedIndex == 1;
+
+        SideMenu.Visibility = bothFit ? Visibility.Collapsed : Visibility.Visible;
+        ShowSide(EditSide, EditColumn, bothFit || !previewChosen);
+        ShowSide(Preview, PreviewColumn, bothFit || previewChosen);
+    }
+
+    // A hidden side is also collapsed, so the keyboard skips it.
+    private static void ShowSide(UIElement side, ColumnDefinition column, bool show)
+    {
+        side.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        column.Width = show ? Shared : Hidden;
+    }
 
     private void Session_Changed()
     {
+        Editor.ShowChoices(_session.Data, Resume);
         ShowPreview();
         ShowUndoAndRedo();
 
@@ -132,18 +192,42 @@ public partial class MainWindow : Window
         var buttonHadFocus = button.IsKeyboardFocused;
         var before = _session.Data;
         undoOrRedo();
-        Information.ShowChange(before, _session.Data);
+        ShowChange(before);
 
         // After the last step the button turns off, and a button that is off cannot keep the focus.
         if (buttonHadFocus && !button.IsEnabled)
             otherButton.Focus();
     }
 
+    // Goes to the screen where something changed after undo, redo or a restore.
+    private void ShowChange(SavedData before)
+    {
+        var now = _session.Data;
+        var hadFocus = EditSide.IsKeyboardFocusWithin;
+        Information.ShowChange(before, now);
+
+        if (before.Profile != now.Profile || before.Sections != now.Sections)
+        {
+            InformationTab.IsSelected = true;
+        }
+        else
+        {
+            ResumeTab.IsSelected = true;
+            Editor.Reveal(before.Resumes[0], Resume);
+        }
+
+        // The screen that had the focus may be hidden now, or the menu may have moved to the other tab.
+        if (ScreenMenu.IsKeyboardFocusWithin)
+            ((UIElement)ScreenMenu.SelectedItem).Focus();
+        else if (hadFocus && !EditSide.IsKeyboardFocusWithin)
+            EditSide.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
     [MemberNotNull(nameof(_layout))]
     private void ShowPreview()
     {
-        _layout = ResumeLayout.Create(ResumeContent.From(_session.Data, Everything));
-        Information.ShowPreview(_layout);
+        _layout = ResumeLayout.Create(ResumeContent.From(_session.Data, ShowsEditor ? Resume : Everything));
+        Preview.Show(_layout, isResume: ShowsEditor);
     }
 
     private void StartSaveTimer(TimeSpan pause)
@@ -222,7 +306,7 @@ public partial class MainWindow : Window
 
         var before = _session.Data;
         _session.Restore(backup);
-        Information.ShowChange(before, _session.Data);
+        ShowChange(before);
     }
 
     private void SaveAsPdf_Click(object sender, RoutedEventArgs e)
@@ -230,7 +314,8 @@ public partial class MainWindow : Window
         var dialog = new SaveFileDialog
         {
             Title = "Save as PDF",
-            FileName = ResumePdf.SuggestFileName(_session.Data.Profile.Name, Everything.Name),
+            // The resume's own name is left out until the user can change it.
+            FileName = ResumePdf.SuggestFileName(_session.Data.Profile.Name, resumeName: ""),
             Filter = "PDF file (*.pdf)|*.pdf",
             DefaultExt = ".pdf",
         };

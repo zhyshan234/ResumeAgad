@@ -53,6 +53,35 @@ public class ResumeContentTests
     }
 
     [Fact]
+    public void With_hidden_lists_everything_in_the_resumes_order_and_wording()
+    {
+        var data = Data.AddSection(new Section { Id = "empty", Kind = SectionKind.Custom });
+        var resume = Everything
+            .Hide("l1").Hide("projects").Hide("j2").Hide("j1b")
+            .ReorderSections("skills")
+            .ReorderItems("experience", "j3", "j2")
+            .Reword("j1b", "New point");
+
+        var all = ResumeContent.WithHidden(data, resume);
+
+        Assert.Equal(["l1", "l2"], all.Profile.Links.Select(link => link.Id));
+        Assert.Equal(
+            ["skills", "summary", "education", "experience", "projects", "certs", "empty"],
+            all.Sections.Select(section => section.Id));
+        var jobs = all.Sections.Single(section => section.Id == "experience").Entries;
+        Assert.Equal(["j3", "j2", "j1"], jobs.Select(job => job.Id));
+        Assert.Equal("New point", jobs[2].Points.Single(point => point.Id == "j1b").Text);
+    }
+
+    [Fact]
+    public void With_hidden_leaves_out_sections_that_are_off()
+    {
+        var off = Data.ChangeSection("projects", section => section with { IsOn = false });
+
+        Assert.DoesNotContain(ResumeContent.WithHidden(off, Everything).Sections, section => section.Id == "projects");
+    }
+
+    [Fact]
     public void Section_that_is_off_is_left_out_until_it_is_on_again()
     {
         var off = Data.ChangeSection("projects", section => section with { IsOn = false });
