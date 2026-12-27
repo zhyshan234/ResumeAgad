@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ResumeAgad.Core;
 using ResumeAgad.Core.Storage;
 
@@ -223,6 +224,29 @@ public sealed class EditSessionTests : IDisposable
         Assert.Equivalent(before.Resumes[1], Loaded().Resumes[1], strict: true);
 
         _session.ChangeResume("r1", resume => resume.Show(id));
+        Assert.True(_session.TrySave());
+        Assert.Equivalent(before, Loaded(), strict: true);
+    }
+
+    [Theory]
+    [InlineData("projects", "summary")]
+    [InlineData("j1", "j2")]
+    [InlineData("j1b", "j1a")]
+    public void Moving_is_saved_changes_only_that_resume_and_can_be_undone(string id, string otherId)
+    {
+        var before = SampleData.Create();
+
+        _session.ChangeResume("r1", resume => resume.MoveTo(id, otherId, _session.Data));
+        Assert.True(_session.TrySave());
+        var moved = Loaded();
+        Assert.NotEqual(
+            JsonSerializer.Serialize(ResumeContent.From(before, before.Resumes[0])),
+            JsonSerializer.Serialize(ResumeContent.From(moved, moved.Resumes[0])));
+        Assert.Equivalent(before.Profile, moved.Profile, strict: true);
+        Assert.Equivalent(before.Sections, moved.Sections, strict: true);
+        Assert.Equivalent(before.Resumes[1], moved.Resumes[1], strict: true);
+
+        _session.Undo();
         Assert.True(_session.TrySave());
         Assert.Equivalent(before, Loaded(), strict: true);
     }

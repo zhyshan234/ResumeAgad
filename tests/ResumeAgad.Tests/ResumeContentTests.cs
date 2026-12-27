@@ -144,6 +144,91 @@ public class ResumeContentTests
         Assert.Equal(["j1c", "j1a", "j1b", "j1d"], FirstJob(resume).Points.Select(p => p.Id));
     }
 
+    private static IEnumerable<string> JobIds(SavedData data, Resume resume) =>
+        ResumeContent.From(data, resume).Sections.Single(section => section.Id == "experience").Entries.Select(job => job.Id);
+
+    [Fact]
+    public void Sections_entries_and_points_can_be_moved_up_and_down()
+    {
+        var resume = Everything
+            .MoveTo("skills", "summary", Data)
+            .MoveTo("j1", "j2", Data)
+            .MoveTo("j1d", "j1c", Data)
+            .MoveTo("j1a", "j1b", Data);
+
+        Assert.Equal(
+            ["skills", "summary", "education", "experience", "projects", "certs"],
+            ResumeContent.From(Data, resume).Sections.Select(section => section.Id));
+        Assert.Equal(["j2", "j1", "j3"], JobIds(Data, resume));
+        Assert.Equal(["j1b", "j1a", "j1d", "j1c"], FirstJob(resume).Points.Select(point => point.Id));
+    }
+
+    [Fact]
+    public void Moving_past_a_hidden_item_keeps_the_hidden_item_in_its_place()
+    {
+        var resume = Everything.Hide("j2").Hide("j1b").Hide("education")
+            .MoveTo("j3", "j2", Data)
+            .MoveTo("j1a", "j1c", Data)
+            .MoveTo("experience", "summary", Data);
+
+        Assert.Equal(["j1", "j3"], JobIds(Data, resume));
+        Assert.Equal(["j1c", "j1a", "j1d"], FirstJob(resume).Points.Select(point => point.Id));
+
+        resume = resume.Show("j2").Show("j1b").Show("education");
+        Assert.Equal(["j1", "j3", "j2"], JobIds(Data, resume));
+        Assert.Equal(["j1b", "j1c", "j1a", "j1d"], FirstJob(resume).Points.Select(point => point.Id));
+        Assert.Equal(
+            ["experience", "summary", "education"],
+            ResumeContent.From(Data, resume).Sections.Take(3).Select(section => section.Id));
+    }
+
+    [Fact]
+    public void A_hidden_item_can_be_moved()
+    {
+        var resume = Everything.Hide("j3").MoveTo("j3", "j1", Data);
+
+        Assert.Equal(["j1", "j2"], JobIds(Data, resume));
+        Assert.Equal(["j3", "j1", "j2"], JobIds(Data, resume.Show("j3")));
+    }
+
+    [Fact]
+    public void A_section_that_is_off_keeps_its_place_when_others_move()
+    {
+        var off = Data.ChangeSection("education", section => section with { IsOn = false });
+        var resume = Everything.MoveTo("experience", "summary", off);
+
+        Assert.Equal(
+            ["experience", "summary", "education", "projects", "skills", "certs"],
+            ResumeContent.From(Data, resume).Sections.Select(section => section.Id));
+    }
+
+    [Fact]
+    public void Something_added_after_a_move_comes_last()
+    {
+        var resume = Everything.MoveTo("j3", "j1", Data).MoveTo("j1d", "j1a", Data).MoveTo("certs", "summary", Data);
+        var added = Data
+            .AddSection(new Section { Id = "new", Kind = SectionKind.Custom, Text = "New section" })
+            .ChangeSection("experience", section => section
+                .ChangeEntry("j1", job => job.AddPoint(new Point { Id = "new point" }))
+                .AddEntry(new Entry { Id = "new job" })
+                .MoveEntry("new job", -3));
+
+        var content = ResumeContent.From(added, resume);
+        Assert.Equal("new", content.Sections[^1].Id);
+        Assert.Equal(["j3", "j1", "j2", "new job"], JobIds(added, resume));
+        Assert.Equal(
+            ["j1d", "j1a", "j1b", "j1c", "new point"],
+            content.Sections.Single(section => section.Id == "experience").Entries[1].Points.Select(point => point.Id));
+    }
+
+    [Theory]
+    [InlineData("j1", "j1a")]
+    [InlineData("j1a", "j2a")]
+    [InlineData("deleted", "j1")]
+    [InlineData("j1", "deleted")]
+    public void Moving_to_another_list_or_with_something_deleted_changes_nothing(string id, string otherId) =>
+        Assert.Same(Everything, Everything.MoveTo(id, otherId, Data));
+
     [Fact]
     public void Wording_can_change_for_one_resume_and_go_back()
     {

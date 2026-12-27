@@ -5,30 +5,12 @@ using System.Windows.Media;
 
 namespace ResumeAgad.App;
 
-/// <summary>The buttons that move and delete an item. They must be named "Buttons" in the template of an ItemList's items.</summary>
+/// <summary>The buttons that move and delete an item. They work in the template of an ItemList's items.</summary>
 public partial class ItemButtons : UserControl
 {
     public ItemButtons() => InitializeComponent();
 
     private ListItem Item => (ListItem)DataContext;
-
-    private void MoveUp_Click(object sender, RoutedEventArgs e) => Move(-1);
-
-    private void MoveDown_Click(object sender, RoutedEventArgs e) => Move(1);
-
-    private void Move(int places)
-    {
-        var item = Item;
-        var list = FindList();
-        ((ItemList)list.ItemsSource).MoveBy(item, places);
-
-        // Moving an item draws it again, so the focus goes to its new button. At either end, only the other button works.
-        list.UpdateLayout();
-        var moved = (ContentPresenter)list.ItemContainerGenerator.ContainerFromItem(item);
-        var buttons = (ItemButtons)moved.ContentTemplate.FindName("Buttons", moved);
-        var useUp = places < 0 ? item.CanMoveUp : !item.CanMoveDown;
-        (useUp ? buttons.UpButton : buttons.DownButton).Focus();
-    }
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {

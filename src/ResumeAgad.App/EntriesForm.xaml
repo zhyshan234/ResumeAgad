@@ -50,7 +50,7 @@
                                         <DataTemplate DataType="{x:Type local:PointForm}">
                                             <StackPanel>
                                                 <ContentControl Content="{Binding Field}" Focusable="False" />
-                                                <local:ItemButtons x:Name="Buttons" Margin="0,6,0,4" />
+                                                <local:ItemButtons Margin="0,6,0,4" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -60,7 +60,7 @@
                             </StackPanel>
 
                             <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,12,0,0">
-                                <local:ItemButtons x:Name="Buttons" />
+                                <local:ItemButtons />
                             </Border>
                         </StackPanel>
                     </Expander>

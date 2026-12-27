@@ -62,8 +62,12 @@ public record Point
     public string Text { get; init; } = "";
 }
 
-internal static class ListMoves
+internal static class ListOrder
 {
     public static ImmutableList<T> Move<T>(this ImmutableList<T> list, int index, int places) =>
         index < 0 ? list : list.RemoveAt(index).Insert(Math.Clamp(index + places, 0, list.Count - 1), list[index]);
+
+    /// <summary>Puts items in a resume's order. Ones missing from it, such as ones added later, come last in their saved order.</summary>
+    public static IEnumerable<T> InOrder<T>(this IEnumerable<T> items, Func<T, string> idOf, ImmutableList<string> order) =>
+        items.OrderBy(item => order.IndexOf(idOf(item)) is var index and >= 0 ? index : int.MaxValue);
 }

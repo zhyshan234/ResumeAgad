@@ -213,7 +213,7 @@ public partial class MainWindow : Window
         else
         {
             ResumeTab.IsSelected = true;
-            Editor.Reveal(before.Resumes[0], Resume);
+            Editor.Reveal(now, before.Resumes[0], Resume);
         }
 
         // The screen that had the focus may be hidden now, or the menu may have moved to the other tab.

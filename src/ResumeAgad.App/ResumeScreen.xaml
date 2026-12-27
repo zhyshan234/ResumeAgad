@@ -4,6 +4,21 @@
              xmlns:local="clr-namespace:ResumeAgad.App">
 
     <UserControl.Resources>
+        <!-- Choices that cannot move have no buttons, such as contact details or the only job in a section. -->
+        <Style x:Key="ChoiceMoves" TargetType="local:MoveButtons">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,2,0,2" />
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding CanMoveUp}" Value="False" />
+                        <Condition Binding="{Binding CanMoveDown}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- A tick box beside a header that opens. The tick box is outside the header, so the keyboard can reach both. -->
         <Style x:Key="ChoiceBox" TargetType="Expander">
             <Setter Property="Focusable" Value="False" />
@@ -11,15 +26,21 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Expander">
                         <StackPanel>
-                            <DockPanel>
-                                <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsShown}" Style="{StaticResource TickBox}"
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox IsChecked="{Binding IsShown}" Style="{StaticResource TickBox}"
                                           AutomationProperties.Name="{Binding Name, StringFormat=Show {0}}" />
-                                <ToggleButton x:Name="HeaderSite" Style="{StaticResource OpeningHeader}" Padding="0,2,12,2"
+                                <ToggleButton x:Name="HeaderSite" Grid.Column="1" Style="{StaticResource OpeningHeader}" Padding="0,2,12,2"
                                               Content="{TemplateBinding Header}"
                                               ContentTemplate="{TemplateBinding HeaderTemplate}"
                                               IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                                               AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Status}" />
-                            </DockPanel>
+                                <local:MoveButtons Grid.Column="2" Style="{StaticResource ChoiceMoves}" />
+                            </Grid>
                             <ContentPresenter x:Name="Inside" Margin="24,0,0,8" Visibility="Collapsed" />
                         </StackPanel>
                         <ControlTemplate.Triggers>
@@ -67,9 +88,16 @@
         <!-- One choice. If it has parts, it opens to show them. -->
         <DataTemplate DataType="{x:Type local:Choice}">
             <Grid>
-                <CheckBox x:Name="Single" Content="{Binding}" ContentTemplate="{StaticResource ChoiceText}"
-                          IsChecked="{Binding IsShown}" Style="{StaticResource TickBox}" Visibility="Collapsed"
-                          AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Detail}" />
+                <Grid x:Name="Single" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox Content="{Binding}" ContentTemplate="{StaticResource ChoiceText}"
+                              IsChecked="{Binding IsShown}" Style="{StaticResource TickBox}"
+                              AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Detail}" />
+                    <local:MoveButtons Grid.Column="1" Style="{StaticResource ChoiceMoves}" />
+                </Grid>
                 <Expander x:Name="WithParts" Header="{Binding}" HeaderTemplate="{StaticResource ChoiceHeader}"
                           IsExpanded="{Binding IsOpen}" Style="{StaticResource ChoiceBox}"
                           AutomationProperties.Name="{Binding Name}">
@@ -91,7 +119,7 @@
         <StackPanel Margin="24,22,24,24">
             <Label Content="MY RESUME" Style="{StaticResource PageTitle}"
                    AutomationProperties.Name="My resume" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="Tick what this resume should show. Anything you hide stays in My information."
+            <TextBlock Text="Tick what this resume should show, and use the arrows to change the order. My information stays the same."
                        Style="{StaticResource SoftText}" Margin="0,12,0,18" />
 
             <Border x:Name="TopCard" Background="{StaticResource CardBrush}" Padding="16,14,16,10" Margin="0,0,0,14">

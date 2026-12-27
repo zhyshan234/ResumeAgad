@@ -38,24 +38,18 @@ public record ResumeContent(Profile Profile, ImmutableList<Section> Sections)
     {
         Title = resume.SectionTitles.GetValueOrDefault(section.Id, section.Title),
         Text = resume.Wording.GetValueOrDefault(section.Id, section.Text),
-        Entries = [.. Arrange(section.Entries, entry => entry.Id, OrderIn(resume, section.Id), resume.HiddenIds)
+        Entries = [.. Arrange(section.Entries, entry => entry.Id, resume.OrderIn(section.Id), resume.HiddenIds)
             .Select(entry => Apply(entry, resume))],
     };
 
     private static Entry Apply(Entry entry, Resume resume) => entry with
     {
         Text = resume.Wording.GetValueOrDefault(entry.Id, entry.Text),
-        Points = [.. Arrange(entry.Points, point => point.Id, OrderIn(resume, entry.Id), resume.HiddenIds)
+        Points = [.. Arrange(entry.Points, point => point.Id, resume.OrderIn(entry.Id), resume.HiddenIds)
             .Select(point => point with { Text = resume.Wording.GetValueOrDefault(point.Id, point.Text) })],
     };
 
-    private static ImmutableList<string> OrderIn(Resume resume, string parentId) =>
-        resume.ItemOrder.GetValueOrDefault(parentId, []);
-
-    // Items missing from the order, such as ones added later, come last in their saved order.
     private static IEnumerable<T> Arrange<T>(
         ImmutableList<T> items, Func<T, string> idOf, ImmutableList<string> order, ImmutableHashSet<string> hiddenIds) =>
-        items
-            .Where(item => !hiddenIds.Contains(idOf(item)))
-            .OrderBy(item => order.IndexOf(idOf(item)) is var index and >= 0 ? index : int.MaxValue);
+        items.Where(item => !hiddenIds.Contains(idOf(item))).InOrder(idOf, order);
 }
