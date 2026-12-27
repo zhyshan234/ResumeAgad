@@ -11,12 +11,12 @@ public partial class MainWindow : Window
     private readonly PageLayout _layout;
     private readonly string _suggestedFileName;
 
-    public MainWindow()
+    public MainWindow(SavedData data)
     {
         InitializeComponent();
 
-        var data = SampleData.Create();
-        var resume = data.Resumes[0];
+        // A resume with no choices made shows everything.
+        var resume = data.Resumes.FirstOrDefault() ?? new Resume { Id = "" };
         _layout = ResumeLayout.Create(ResumeContent.From(data, resume));
         _suggestedFileName = ResumePdf.SuggestFileName(data.Profile.Name, resume.Name);
         PageList.ItemsSource = _layout.Pages;

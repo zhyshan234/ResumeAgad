@@ -1,0 +1,198 @@
+using System.Text.Json.Nodes;
+using ResumeAgad.Core;
+using ResumeAgad.Core.Storage;
+
+namespace ResumeAgad.Tests;
+
+public sealed class DataStoreTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"ResumeAgad-{Guid.NewGuid()}");
+    private readonly DataStore _store;
+
+    public DataStoreTests() => _store = new DataStore(_folder);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+            Directory.Delete(_folder, recursive: true);
+    }
+
+    private static SavedData PersonNamed(string name) => new() { Profile = new Profile { Name = name } };
+
+    private void SaveOn(DateTime day, string name)
+    {
+        _store.Save(PersonNamed(name));
+        File.SetLastWriteTime(_store.FilePath, day);
+    }
+
+    private string LoadedName() => Assert.IsType<LoadResult.Loaded>(_store.Load()).Data.Profile.Name;
+
+    private SavedCopy? OfferedCopy() => Assert.IsType<LoadResult.Damaged>(_store.Load()).NewestCopy;
+
+    [Fact]
+    public void Everything_saved_is_loaded_again()
+    {
+        var data = SampleData.Create();
+        data = data with { Resumes = data.Resumes.Add(data.Resumes[0] with { Id = "r3", SectionTitles = data.Resumes[1].Wording }) };
+
+        _store.Save(data);
+
+        // Records compare lists by reference, so the contents are compared instead.
+        Assert.Equivalent(data, Assert.IsType<LoadResult.Loaded>(_store.Load()).Data, strict: true);
+    }
+
+    [Fact]
+    public void Nothing_is_found_before_the_first_save()
+    {
+        Assert.IsType<LoadResult.NothingSaved>(_store.Load());
+        Assert.False(Directory.Exists(_folder));
+    }
+
+    [Fact]
+    public void A_later_save_replaces_the_earlier_one()
+    {
+        _store.Save(PersonNamed("First"));
+        _store.Save(PersonNamed("Second"));
+
+        Assert.Equal("Second", LoadedName());
+    }
+
+    [Fact]
+    public void A_failed_save_leaves_the_last_good_file()
+    {
+        _store.Save(PersonNamed("First"));
+
+        // A folder with the unfinished file's name makes writing it fail.
+        Directory.CreateDirectory(_store.FilePath + ".tmp");
+
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => _store.Save(PersonNamed("Second")));
+        Assert.Equal("First", LoadedName());
+    }
+
+    [Fact]
+    public void An_interrupted_save_is_ignored_and_the_next_one_works()
+    {
+        _store.Save(PersonNamed("First"));
+        File.WriteAllText(_store.FilePath + ".tmp", """{ "Version": 1, "Prof""");
+
+        Assert.Equal("First", LoadedName());
+
+        _store.Save(PersonNamed("Second"));
+        Assert.Equal("Second", LoadedName());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\0\0\0\0")]
+    [InlineData("""{ "Version": 1, "Profile": { "Na""")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{ "Version": "one" }""")]
+    [InlineData("""{ "Version": 1.5 }""")]
+    [InlineData("""{ "Version": 1, "Profile": null }""")]
+    [InlineData("""{ "Version": 1, "Sections": [{ "Title": "No ID" }] }""")]
+    public void A_damaged_file_offers_the_save_before_it(string damagedText)
+    {
+        _store.Save(PersonNamed("First"));
+        _store.Save(PersonNamed("Second"));
+        File.WriteAllText(_store.FilePath, damagedText);
+
+        Assert.Equal("First", OfferedCopy()?.Data.Profile.Name);
+        Assert.Equal(damagedText, File.ReadAllText(_store.FilePath));
+    }
+
+    [Fact]
+    public void A_damaged_file_without_copies_offers_nothing()
+    {
+        _store.Save(PersonNamed("First"));
+        File.WriteAllText(_store.FilePath, "");
+
+        Assert.Null(OfferedCopy());
+    }
+
+    [Fact]
+    public void A_missing_file_offers_a_copy()
+    {
+        _store.Save(PersonNamed("First"));
+        _store.Save(PersonNamed("Second"));
+        File.Delete(_store.FilePath);
+
+        Assert.Equal("First", OfferedCopy()?.Data.Profile.Name);
+    }
+
+    [Fact]
+    public void A_damaged_copy_is_passed_over_for_an_older_one()
+    {
+        var yesterday = DateTime.Today.AddDays(-1).AddHours(15);
+        SaveOn(yesterday, "Yesterday");
+        _store.Save(PersonNamed("Today"));
+        _store.Save(PersonNamed("Later today"));
+        File.WriteAllText(Path.Combine(_folder, "copies", "previous.json"), "");
+        File.WriteAllText(_store.FilePath, "");
+
+        var copy = OfferedCopy();
+
+        Assert.Equal("Yesterday", copy?.Data.Profile.Name);
+        Assert.Equal(yesterday, copy?.SavedAt);
+    }
+
+    [Fact]
+    public void Saving_over_a_damaged_file_keeps_the_good_copy()
+    {
+        _store.Save(PersonNamed("First"));
+        _store.Save(PersonNamed("Second"));
+        File.WriteAllText(_store.FilePath, "");
+        _store.Save(PersonNamed("Third"));
+        File.WriteAllText(_store.FilePath, "");
+
+        Assert.Equal("First", OfferedCopy()?.Data.Profile.Name);
+    }
+
+    [Fact]
+    public void Copies_of_the_last_10_earlier_days_are_kept()
+    {
+        for (var daysAgo = 12; daysAgo >= 1; daysAgo--)
+            SaveOn(DateTime.Today.AddDays(-daysAgo), $"{daysAgo} days ago");
+        _store.Save(PersonNamed("Today"));
+
+        var kept = Directory.GetFiles(Path.Combine(_folder, "copies"), "day-*.json").Select(Path.GetFileNameWithoutExtension);
+
+        Assert.Equal(
+            Enumerable.Range(1, 10).Select(daysAgo => $"day-{DateTime.Today.AddDays(-daysAgo):yyyy-MM-dd}"),
+            kept.OrderDescending());
+    }
+
+    [Fact]
+    public void Setting_a_damaged_file_aside_keeps_what_was_in_it()
+    {
+        _store.Save(PersonNamed("First"));
+        File.WriteAllText(_store.FilePath, "damaged");
+
+        _store.SetAsideDamagedFile();
+
+        Assert.IsType<LoadResult.NothingSaved>(_store.Load());
+        Assert.Equal("damaged", File.ReadAllText(Assert.Single(Directory.GetFiles(_folder, "damaged-*.json"))));
+    }
+
+    [Fact]
+    public void A_file_from_a_newer_version_is_left_unchanged()
+    {
+        Directory.CreateDirectory(_folder);
+        var newerText = $$"""{ "Version": {{SavedData.CurrentVersion + 1}}, "Profile": "in a new shape" }""";
+        File.WriteAllText(_store.FilePath, newerText);
+
+        Assert.IsType<LoadResult.FromNewerVersion>(_store.Load());
+        Assert.Throws<InvalidOperationException>(() => _store.Save(PersonNamed("Older app")));
+        Assert.Equal(newerText, File.ReadAllText(_store.FilePath));
+    }
+
+    [Fact]
+    public void The_file_says_which_version_saved_it()
+    {
+        _store.Save(new SavedData { Version = 0 });
+
+        var json = JsonNode.Parse(File.ReadAllText(_store.FilePath))!;
+        Assert.Equal(SavedData.CurrentVersion, (int)json["Version"]!);
+    }
+}
