@@ -22,4 +22,7 @@ public record SavedData
         this with { Sections = [.. Sections.Select(section => section.Id == id ? change(section) : section)] };
 
     public SavedData DeleteSection(string id) => this with { Sections = Sections.RemoveAll(section => section.Id == id) };
+
+    public SavedData ChangeResume(string id, Func<Resume, Resume> change) =>
+        this with { Resumes = [.. Resumes.Select(resume => resume.Id == id ? change(resume) : resume)] };
 }

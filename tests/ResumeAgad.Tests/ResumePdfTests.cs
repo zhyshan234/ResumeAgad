@@ -37,6 +37,27 @@ public class ResumePdfTests
     }
 
     [Fact]
+    public void Hidden_items_are_not_in_the_pdf()
+    {
+        var resume = new Resume { Id = "test" };
+
+        string PdfText(Resume shown)
+        {
+            using var pdf = Open(ResumeLayout.Create(ResumeContent.From(Data, shown)));
+            return WithoutSpaces(string.Concat(pdf.GetPages().Select(page => page.Text)));
+        }
+
+        foreach (var (id, text) in new[]
+        {
+            ("l2", "notes.alexsample"), ("projects", "PROJECTS"), ("j2", "Example Foods"), ("j1d", "Wrote product stories"),
+        })
+        {
+            Assert.Contains(WithoutSpaces(text), PdfText(resume));
+            Assert.DoesNotContain(WithoutSpaces(text), PdfText(resume.Hide(id)));
+        }
+    }
+
+    [Fact]
     public void Every_line_starts_and_ends_where_the_layout_puts_it()
     {
         var layout = ResumeLayout.Create(LongSample);

@@ -202,6 +202,54 @@ public sealed class EditSessionTests : IDisposable
         Assert.Equivalent(SampleData.Create().Sections, Loaded().Sections, strict: true);
     }
 
+    [Theory]
+    [InlineData("l1")]
+    [InlineData("projects")]
+    [InlineData("j2")]
+    [InlineData("j1b")]
+    public void Hiding_and_showing_are_saved_and_change_only_that_resume(string id)
+    {
+        var before = SampleData.Create();
+
+        _session.ChangeResume("r1", resume => resume.Hide(id));
+        Assert.True(_session.TrySave());
+        Assert.Contains(id, Loaded().Resumes[0].HiddenIds);
+        Assert.Equivalent(before.Profile, Loaded().Profile, strict: true);
+        Assert.Equivalent(before.Sections, Loaded().Sections, strict: true);
+        Assert.Equivalent(before.Resumes[1], Loaded().Resumes[1], strict: true);
+
+        _session.ChangeResume("r1", resume => resume.Show(id));
+        Assert.True(_session.TrySave());
+        Assert.Equivalent(before, Loaded(), strict: true);
+    }
+
+    [Fact]
+    public void Each_choice_is_undone_and_redone_on_its_own()
+    {
+        var before = _session.Data;
+        _session.ChangeResume("r1", resume => resume.Hide("j2"));
+        _session.ChangeResume("r1", resume => resume.Hide("projects"));
+
+        _session.Undo();
+        Assert.Contains("j2", _session.Data.Resumes[0].HiddenIds);
+        Assert.DoesNotContain("projects", _session.Data.Resumes[0].HiddenIds);
+
+        _session.Undo();
+        Assert.Same(before, _session.Data);
+
+        _session.Redo();
+        Assert.Contains("j2", _session.Data.Resumes[0].HiddenIds);
+    }
+
+    [Fact]
+    public void Something_added_later_shows_in_the_resume()
+    {
+        _session.ChangeSection("experience", section => section.ChangeEntry("j1", job => job.AddPoint(new Point { Id = "new", Text = "New point" })));
+
+        var jobs = ResumeContent.From(_session.Data, _session.Data.Resumes[0]).Sections.Single(section => section.Id == "experience").Entries;
+        Assert.Equal(["j1a", "j1b", "j1c", "new"], jobs[0].Points.Select(point => point.Id));
+    }
+
     private void TypeName(params string[] texts)
     {
         foreach (var text in texts)
