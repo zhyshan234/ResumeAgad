@@ -1,0 +1,45 @@
+namespace ResumeAgad.Core;
+
+/// <summary>What one resume shows, after its choices are applied to the saved information.</summary>
+public record ResumeContent(Profile Profile, ImmutableList<Section> Sections)
+{
+    public static ResumeContent From(SavedData data, Resume resume)
+    {
+        var profile = data.Profile with
+        {
+            Headline = resume.Headline ?? data.Profile.Headline,
+            Links = data.Profile.Links.RemoveAll(link => resume.HiddenIds.Contains(link.Id)),
+        };
+
+        var sections = Arrange(data.Sections, section => section.Id, resume.SectionOrder, resume.HiddenIds)
+            .Select(section => Apply(section, resume))
+            .Where(section => section.Text != "" || section.Entries.Count > 0);
+
+        return new ResumeContent(profile, [.. sections]);
+    }
+
+    private static Section Apply(Section section, Resume resume) => section with
+    {
+        Title = resume.SectionTitles.GetValueOrDefault(section.Id, section.Title),
+        Text = resume.Wording.GetValueOrDefault(section.Id, section.Text),
+        Entries = [.. Arrange(section.Entries, entry => entry.Id, OrderIn(resume, section.Id), resume.HiddenIds)
+            .Select(entry => Apply(entry, resume))],
+    };
+
+    private static Entry Apply(Entry entry, Resume resume) => entry with
+    {
+        Text = resume.Wording.GetValueOrDefault(entry.Id, entry.Text),
+        Points = [.. Arrange(entry.Points, point => point.Id, OrderIn(resume, entry.Id), resume.HiddenIds)
+            .Select(point => point with { Text = resume.Wording.GetValueOrDefault(point.Id, point.Text) })],
+    };
+
+    private static ImmutableList<string> OrderIn(Resume resume, string parentId) =>
+        resume.ItemOrder.GetValueOrDefault(parentId, []);
+
+    // Items missing from the order, such as ones added later, come last in their saved order.
+    private static IEnumerable<T> Arrange<T>(
+        ImmutableList<T> items, Func<T, string> idOf, ImmutableList<string> order, ImmutableHashSet<string> hiddenIds) =>
+        items
+            .Where(item => !hiddenIds.Contains(idOf(item)))
+            .OrderBy(item => order.IndexOf(idOf(item)) is var index and >= 0 ? index : int.MaxValue);
+}
