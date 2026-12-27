@@ -49,6 +49,8 @@ public class ResumePdfTests
 
         foreach (var (id, text) in new[]
         {
+            (ProfileDetail.Headline, "Digital Marketing Specialist"), (ProfileDetail.Location, "Quezon City, Philippines"),
+            (ProfileDetail.Phone, "(02) 5550 0142"), (ProfileDetail.Email, "alex.sample@example.com"),
             ("l2", "notes.alexsample"), ("projects", "PROJECTS"), ("j2", "Example Foods"), ("j1d", "Wrote product stories"),
         })
         {

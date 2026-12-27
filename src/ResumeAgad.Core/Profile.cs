@@ -17,6 +17,15 @@ public record Profile
     public Profile DeleteLink(string id) => this with { Links = Links.RemoveAll(link => link.Id == id) };
 }
 
+/// <summary>IDs of the details that each resume can show or hide. There is one of each, so their IDs never change.</summary>
+public static class ProfileDetail
+{
+    public const string Headline = "headline";
+    public const string Location = "location";
+    public const string Phone = "phone";
+    public const string Email = "email";
+}
+
 public record ProfileLink
 {
     public required string Id { get; init; }

@@ -215,6 +215,33 @@ public class ResumeLayoutTests
         AssertInsideMargins(layout);
     }
 
+    [Theory]
+    [InlineData("", "Quezon City, Philippines • (02) 5550 0142 • alex.sample@example.com • alexsample.example.com")]
+    [InlineData(ProfileDetail.Location, "(02) 5550 0142 • alex.sample@example.com • alexsample.example.com")]
+    [InlineData(ProfileDetail.Phone, "Quezon City, Philippines • alex.sample@example.com • alexsample.example.com")]
+    [InlineData(ProfileDetail.Email, "Quezon City, Philippines • (02) 5550 0142 • alexsample.example.com")]
+    public void Hiding_a_contact_detail_leaves_no_extra_dot(string hidden, string expected)
+    {
+        var lines = LinesOf(LayOut(new Resume { Id = "test" }.Hide("l2").Hide(hidden)));
+
+        Assert.Equal(["ALEX SAMPLE", "Digital Marketing Specialist", expected, "SUMMARY"], lines.Take(4));
+    }
+
+    [Fact]
+    public void Hiding_the_headline_or_every_contact_detail_leaves_no_gap()
+    {
+        var shown = new Resume { Id = "test" };
+        var noHeadline = shown.Hide(ProfileDetail.Headline);
+        var noContacts = shown
+            .Hide(ProfileDetail.Location).Hide(ProfileDetail.Phone).Hide(ProfileDetail.Email).Hide("l1").Hide("l2");
+
+        double LineAfterName(Resume resume) => TextsOn(LayOut(resume)).Select(text => text.Y).Distinct().ElementAt(1);
+
+        Assert.True(LineAfterName(noHeadline) < LineAfterName(shown) + 2);
+        Assert.Equal(["ALEX SAMPLE", "Digital Marketing Specialist", "SUMMARY"], LinesOf(LayOut(noContacts)).Take(3));
+        Assert.Equal(["ALEX SAMPLE", "SUMMARY"], LinesOf(LayOut(noContacts.Hide(ProfileDetail.Headline))).Take(2));
+    }
+
     [Fact]
     public void Wrapped_contact_details_have_no_loose_separators()
     {

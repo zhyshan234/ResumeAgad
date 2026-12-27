@@ -203,6 +203,10 @@ public sealed class EditSessionTests : IDisposable
     }
 
     [Theory]
+    [InlineData(ProfileDetail.Headline)]
+    [InlineData(ProfileDetail.Location)]
+    [InlineData(ProfileDetail.Phone)]
+    [InlineData(ProfileDetail.Email)]
     [InlineData("l1")]
     [InlineData("projects")]
     [InlineData("j2")]

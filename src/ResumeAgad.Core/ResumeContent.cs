@@ -16,9 +16,14 @@ public record ResumeContent(Profile Profile, ImmutableList<Section> Sections)
 
     private static ResumeContent Arrange(SavedData data, Resume resume)
     {
+        string Shown(string id, string text) => resume.HiddenIds.Contains(id) ? "" : text;
+
         var profile = data.Profile with
         {
-            Headline = resume.Headline ?? data.Profile.Headline,
+            Headline = Shown(ProfileDetail.Headline, resume.Headline ?? data.Profile.Headline),
+            Location = Shown(ProfileDetail.Location, data.Profile.Location),
+            Phone = Shown(ProfileDetail.Phone, data.Profile.Phone),
+            Email = Shown(ProfileDetail.Email, data.Profile.Email),
             Links = data.Profile.Links.RemoveAll(link => resume.HiddenIds.Contains(link.Id)),
         };
 

@@ -13,7 +13,7 @@ public partial class ResumeScreen : UserControl
     // About as tall as the top of a choice. Scrolling to an open one in full could move its top out of view.
     private const double HeaderHeight = 60;
 
-    private readonly ObservableCollection<Choice> _links = [];
+    private readonly ObservableCollection<Choice> _top = [];
     private readonly ObservableCollection<Choice> _sections = [];
     private EditSession? _session;
     private string _resumeId = "";
@@ -21,7 +21,7 @@ public partial class ResumeScreen : UserControl
     public ResumeScreen()
     {
         InitializeComponent();
-        LinkList.ItemsSource = _links;
+        TopList.ItemsSource = _top;
         SectionList.ItemsSource = _sections;
     }
 
@@ -31,7 +31,7 @@ public partial class ResumeScreen : UserControl
         _resumeId = resume.Id;
 
         // Another person's choices should not stay open.
-        _links.Clear();
+        _top.Clear();
         _sections.Clear();
         ShowChoices(session.Data, resume);
         Side.ScrollToTop();
@@ -41,10 +41,10 @@ public partial class ResumeScreen : UserControl
     public void ShowChoices(SavedData data, Resume resume)
     {
         var all = ResumeContent.WithHidden(data, resume);
-        _links.Show([.. all.Profile.Links.Select(Choosable.From)], resume, Choose);
+        _top.Show(Choosable.From(all.Profile), resume, Choose);
         _sections.Show([.. all.Sections.Select(Choosable.From)], resume, Choose);
 
-        LinksCard.Visibility = _links.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TopCard.Visibility = _top.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         NoSections.Visibility = _sections.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -52,7 +52,7 @@ public partial class ResumeScreen : UserControl
     public void Reveal(Resume before, Resume now)
     {
         var changed = before.HiddenIds.SymmetricExcept(now.HiddenIds);
-        var choice = _links.Concat(_sections).Select(item => item.Reveal(changed)).FirstOrDefault(item => item is not null);
+        var choice = _top.Concat(_sections).Select(item => item.Reveal(changed)).FirstOrDefault(item => item is not null);
         if (choice is null)
             return;
 
