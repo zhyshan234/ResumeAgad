@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
+using ResumeAgad.Core;
 using ResumeAgad.Core.Layout;
 using ResumeAgad.Core.Storage;
 
@@ -15,18 +17,42 @@ public partial class InformationScreen : UserControl
     private static readonly GridLength Hidden = new(0);
     private static readonly GridLength Shared = new(1, GridUnitType.Star);
 
+    private SectionsPart? _sections;
+
     public InformationScreen() => InitializeComponent();
 
     public void Open(EditSession session)
     {
+        _sections = new SectionsPart(session);
+
         // The menu leaves out sections that are off, and follows them as they are turned on and off.
-        PartMenu.ItemsSource = new ListCollectionView(new SectionsPart(session).AllParts)
+        PartMenu.ItemsSource = new ListCollectionView(_sections.AllParts)
         {
             Filter = part => ((InformationPart)part).IsInMenu,
             IsLiveFiltering = true,
             LiveFilteringProperties = { nameof(InformationPart.IsInMenu) },
         };
         PartMenu.SelectedIndex = 0;
+    }
+
+    /// <summary>Shows the information after undo or redo, and opens the part where something changed.</summary>
+    public void ShowChange(SavedData before, SavedData now)
+    {
+        var hadFocus = FormSide.IsKeyboardFocusWithin;
+
+        if (_sections?.Show(before, now) is { } changed)
+            PartMenu.SelectedItem = changed;
+
+        // The box or button that had the focus may be gone, or the menu may have moved to another part.
+        UpdateLayout();
+        if (PartMenu.IsKeyboardFocusWithin)
+            (PartMenu.ItemContainerGenerator.ContainerFromItem(PartMenu.SelectedItem) as UIElement)?.Focus();
+        else if (hadFocus && !FormSide.IsKeyboardFocusWithin)
+            FormSide.Focus();
+
+        // New text puts the cursor at the start, but people go on typing at the end.
+        if (Keyboard.FocusedElement is TextBox box)
+            box.CaretIndex = box.Text.Length;
     }
 
     public void ShowPreview(PageLayout layout)

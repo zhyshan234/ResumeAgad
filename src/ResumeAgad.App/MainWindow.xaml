@@ -7,15 +7,29 @@
         FontFamily="{StaticResource TextFont}" FontSize="16"
         UseLayoutRounding="True" SizeChanged="Window_SizeChanged">
 
+    <!-- These bring the keys Ctrl+Z and Ctrl+Y. -->
+    <Window.CommandBindings>
+        <CommandBinding Command="Undo" Executed="Undo_Click" />
+        <CommandBinding Command="Redo" Executed="Redo_Click" />
+    </Window.CommandBindings>
+
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,10">
             <DockPanel>
-                <Image DockPanel.Dock="Left" Source="{StaticResource Logo}" Width="40" Height="40" />
-                <TextBlock x:Name="AppName" DockPanel.Dock="Left" Text="RESUMEAGAD" Style="{StaticResource TitleText}"
-                           AutomationProperties.Name="ResumeAgad" VerticalAlignment="Center" Margin="10,0,16,0" />
+                <StackPanel x:Name="LogoAndName" DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Image Source="{StaticResource Logo}" Width="40" Height="40" />
+                    <TextBlock Text="RESUMEAGAD" Style="{StaticResource TitleText}"
+                               AutomationProperties.Name="ResumeAgad" VerticalAlignment="Center" Margin="10,0,16,0" />
+                </StackPanel>
                 <Button DockPanel.Dock="Right" Content="_Save as PDF" Click="SaveAsPdf_Click"
                         Style="{StaticResource MainButton}" />
+                <Button x:Name="RedoButton" DockPanel.Dock="Right" Content="{StaticResource RedoArrow}" Click="Redo_Click"
+                        Style="{StaticResource IconButton}" IsEnabled="False" Margin="6,0,16,0"
+                        ToolTip="Redo (Ctrl+Y)" AutomationProperties.Name="Redo" AutomationProperties.AcceleratorKey="Ctrl+Y" />
+                <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="{StaticResource UndoArrow}" Click="Undo_Click"
+                        Style="{StaticResource IconButton}" IsEnabled="False"
+                        ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo" AutomationProperties.AcceleratorKey="Ctrl+Z" />
                 <TextBlock x:Name="SavedMessage" Foreground="{StaticResource SoftInkBrush}" FontWeight="SemiBold"
                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0"
                            TextTrimming="CharacterEllipsis" />

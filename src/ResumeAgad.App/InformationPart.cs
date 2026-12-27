@@ -23,20 +23,22 @@ public abstract class InformationPart : INotifyPropertyChanged
 /// <summary>The person's name, contact details and links, which can be changed.</summary>
 public class PersonalPart : InformationPart
 {
+    private static readonly IReadOnlyList<SavedText<Profile>> Texts =
+    [
+        new("Full name", profile => profile.Name, (profile, text) => profile with { Name = text }),
+        new("Usual headline", profile => profile.Headline, (profile, text) => profile with { Headline = text }),
+        new("Email", profile => profile.Email, (profile, text) => profile with { Email = text }),
+        new("Phone", profile => profile.Phone, (profile, text) => profile with { Phone = text }),
+        new("City and country", profile => profile.Location, (profile, text) => profile with { Location = text }),
+    ];
+
     private readonly EditSession _session;
 
     public PersonalPart(EditSession session)
     {
         _session = session;
         var saved = session.Data.Profile;
-        Fields =
-        [
-            new("Full name", saved.Name, text => session.ChangeProfile(profile => profile with { Name = text })),
-            new("Usual headline", saved.Headline, text => session.ChangeProfile(profile => profile with { Headline = text })),
-            new("Email", saved.Email, text => session.ChangeProfile(profile => profile with { Email = text })),
-            new("Phone", saved.Phone, text => session.ChangeProfile(profile => profile with { Phone = text })),
-            new("City and country", saved.Location, text => session.ChangeProfile(profile => profile with { Location = text })),
-        ];
+        Fields = [.. Texts.Select(text => text.FieldFor("profile", saved, session.ChangeProfile))];
         Links = [.. saved.Links.Select(FormFor)];
     }
 
@@ -57,30 +59,47 @@ public class PersonalPart : InformationPart
         Links.Remove(link);
     }
 
-    private LinkForm FormFor(ProfileLink saved)
+    /// <summary>Makes the form match the saved information after undo or redo.</summary>
+    public void Show(Profile saved)
     {
-        void Change(Func<ProfileLink, ProfileLink> change) =>
-            _session.ChangeProfile(profile => profile.ChangeLink(saved.Id, change));
-
-        return new(saved.Id,
-        [
-            new("Link name", saved.Label, text => Change(link => link with { Label = text })) { IsOnResume = false },
-            new("Web address", saved.Url, text => Change(link => link with { Url = text })),
-        ]);
+        Fields.Show(Texts, saved);
+        Links.Show(saved.Links, (form, link) => form.Id == link.Id, (form, link) => form.Show(link), FormFor);
     }
+
+    private LinkForm FormFor(ProfileLink saved) => new(saved, (change, typingIn) =>
+        _session.ChangeProfile(profile => profile.ChangeLink(saved.Id, change), typingIn));
 }
 
-public record LinkForm(string Id, IReadOnlyList<TextField> Fields);
+/// <summary>One link, with its name and web address.</summary>
+public class LinkForm(ProfileLink saved, ChangeSaved<ProfileLink> change)
+{
+    private static readonly IReadOnlyList<SavedText<ProfileLink>> Texts =
+    [
+        new("Link name", link => link.Label, (link, text) => link with { Label = text }) { IsOnResume = false },
+        new("Web address", link => link.Url, (link, text) => link with { Url = text }),
+    ];
+
+    public string Id { get; } = saved.Id;
+    public IReadOnlyList<TextField> Fields { get; } = [.. Texts.Select(text => text.FieldFor(saved.Id, saved, change))];
+
+    public void Show(ProfileLink saved) => Fields.Show(Texts, saved);
+}
 
 /// <summary>A section that is one paragraph, such as a summary.</summary>
 public class TextPart : SectionPart
 {
     public TextPart(EditSession session, Section saved) : base(session, saved) =>
-        Field = new(saved.Title, saved.Text, text => Change(section => section with { Text = text }))
+        Field = new(saved.Title, saved.Text, text => Change(section => section with { Text = text }, typingIn: Id))
         {
             IsLong = true,
             ShowsLabel = false,
         };
 
     public TextField Field { get; }
+
+    public override void Show(Section saved)
+    {
+        base.Show(saved);
+        Field.Show(saved.Text);
+    }
 }
