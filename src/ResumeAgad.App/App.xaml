@@ -5,5 +5,7 @@
     <Application.Resources>
         <SolidColorBrush x:Key="DeskBrush" Color="#E4E6EB" />
         <SolidColorBrush x:Key="LineBrush" Color="#D6D9E0" />
+        <SolidColorBrush x:Key="BarBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="InkBrush" Color="#111216" />
     </Application.Resources>
 </Application>
