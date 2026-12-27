@@ -1,25 +1,116 @@
-﻿using System.IO;
+﻿using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using ResumeAgad.Core;
 using ResumeAgad.Core.Layout;
+using ResumeAgad.Core.Storage;
 
 namespace ResumeAgad.App;
 
 public partial class MainWindow : Window
 {
-    private readonly PageLayout _layout;
-    private readonly string _suggestedFileName;
+    private const double WidthForAppName = 520;
 
-    public MainWindow(SavedData data)
+    private static readonly TimeSpan PauseBeforeSaving = TimeSpan.FromSeconds(0.5);
+    private static readonly TimeSpan PauseBeforeRetrying = TimeSpan.FromSeconds(5);
+
+    // A resume with no choices made shows everything that is saved.
+    private static readonly Resume Everything = new() { Id = "" };
+
+    private readonly EditSession _session;
+    private readonly DispatcherTimer _saveTimer = new();
+    private PageLayout _layout;
+
+    public MainWindow(EditSession session)
     {
         InitializeComponent();
 
-        // A resume with no choices made shows everything that is saved.
-        var resume = new Resume { Id = "" };
-        _layout = ResumeLayout.Create(ResumeContent.From(data, resume));
-        _suggestedFileName = ResumePdf.SuggestFileName(data.Profile.Name, resume.Name);
-        Information.Show(data, _layout);
+        _session = session;
+        _session.Changed += Session_Changed;
+        _saveTimer.Tick += (_, _) => SaveChanges();
+
+        Information.Open(session);
+        ShowPreview();
+    }
+
+    // In a narrow window, the saved message needs the room more than the name beside the logo.
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        AppName.Visibility = ActualWidth >= WidthForAppName ? Visibility.Visible : Visibility.Collapsed;
+
+    private void Session_Changed()
+    {
+        ShowPreview();
+
+        // Starting the timer again on every change means it saves once the user stops typing for a moment.
+        SavedMessage.Text = "Saving…";
+        StartSaveTimer(PauseBeforeSaving);
+    }
+
+    [MemberNotNull(nameof(_layout))]
+    private void ShowPreview()
+    {
+        _layout = ResumeLayout.Create(ResumeContent.From(_session.Data, Everything));
+        Information.ShowPreview(_layout);
+    }
+
+    private void StartSaveTimer(TimeSpan pause)
+    {
+        _saveTimer.Stop();
+        _saveTimer.Interval = pause;
+        _saveTimer.Start();
+    }
+
+    private bool SaveChanges()
+    {
+        _saveTimer.Stop();
+        var saved = _session.TrySave();
+        SavedMessage.Text = saved ? "Changes saved" : "Not saved";
+
+        if (saved)
+        {
+            NotSavedMessage.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            StartSaveTimer(PauseBeforeRetrying);
+            ShowNotSavedMessage();
+        }
+
+        return saved;
+    }
+
+    private void ShowNotSavedMessage()
+    {
+        if (NotSavedMessage.IsVisible)
+            return;
+
+        NotSavedMessage.Visibility = Visibility.Visible;
+
+        // Makes screen readers read the message out.
+        UIElementAutomationPeer.CreatePeerForElement(NotSavedText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void TryAgain_Click(object sender, RoutedEventArgs e) => SaveChanges();
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+
+        if (!_session.HasUnsavedChanges || SaveChanges())
+            return;
+
+        var answer = MessageBox.Show(
+            this,
+            "Your latest changes could not be saved. If you close ResumeAgad now, they will be lost.\n\nClose it anyway?",
+            "Your changes are not saved",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+        e.Cancel = answer != MessageBoxResult.Yes;
     }
 
     private void SaveAsPdf_Click(object sender, RoutedEventArgs e)
@@ -27,7 +118,7 @@ public partial class MainWindow : Window
         var dialog = new SaveFileDialog
         {
             Title = "Save as PDF",
-            FileName = _suggestedFileName,
+            FileName = ResumePdf.SuggestFileName(_session.Data.Profile.Name, Everything.Name),
             Filter = "PDF file (*.pdf)|*.pdf",
             DefaultExt = ".pdf",
         };

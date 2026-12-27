@@ -8,6 +8,13 @@ public record Profile
     public string Phone { get; init; } = "";
     public string Email { get; init; } = "";
     public ImmutableList<ProfileLink> Links { get; init; } = [];
+
+    public Profile AddLink(ProfileLink link) => this with { Links = Links.Add(link) };
+
+    public Profile ChangeLink(string id, Func<ProfileLink, ProfileLink> change) =>
+        this with { Links = [.. Links.Select(link => link.Id == id ? change(link) : link)] };
+
+    public Profile DeleteLink(string id) => this with { Links = Links.RemoveAll(link => link.Id == id) };
 }
 
 public record ProfileLink

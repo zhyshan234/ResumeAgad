@@ -44,7 +44,7 @@ internal static class LineBreaker
         line.Sum(word => word.Width) + line.SkipLast(1).Sum(word => word.SpaceWidth);
 
     private static IEnumerable<Word> WordsIn(TextRun run, double maxWidth) =>
-        run.Text
+        ResumeFonts.RemoveInvisible(run.Text)
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .SelectMany(text => Fit(new Word(text, run.Style), maxWidth));
 

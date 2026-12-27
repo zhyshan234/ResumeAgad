@@ -42,7 +42,7 @@ public static partial class ResumeLayout
         [
             new(profile.Location, Plain),
             new(profile.Phone, Plain),
-            new(profile.Email, LinkTo("mailto:" + profile.Email.Trim())),
+            new(profile.Email, LinkTo("mailto:" + ResumeFonts.RemoveInvisible(profile.Email).Trim())),
             .. profile.Links.Select(link => WebLink(link.Url)),
         ];
 
@@ -213,7 +213,7 @@ public static partial class ResumeLayout
 
     private static TextRun WebLink(string address)
     {
-        var shown = address.Trim();
+        var shown = ResumeFonts.RemoveInvisible(address).Trim();
         if (!WebAddress().IsMatch(shown))
             return new TextRun(shown, Plain);
 
