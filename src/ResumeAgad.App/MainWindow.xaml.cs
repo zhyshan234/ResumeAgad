@@ -205,6 +205,26 @@ public partial class MainWindow : Window
         e.Cancel = answer != MessageBoxResult.Yes;
     }
 
+    private void BackUp()
+    {
+        if (_own is not null && BackupDialogs.Save(this, _own.Data) is { } fileName)
+            SavedMessage.Text = $"Saved {fileName}";
+    }
+
+    private void Restore()
+    {
+        if (BackupDialogs.Open(this, replacesInformation: _own is not null) is not { } backup)
+            return;
+
+        // On the welcome screen there is nothing to replace yet, so undoing the restore leads to an empty start.
+        if (_own is null)
+            OpenOwn();
+
+        var before = _session.Data;
+        _session.Restore(backup);
+        Information.ShowChange(before, _session.Data);
+    }
+
     private void SaveAsPdf_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new SaveFileDialog

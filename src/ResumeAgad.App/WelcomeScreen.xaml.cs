@@ -5,7 +5,7 @@ using ResumeAgad.Core.Layout;
 
 namespace ResumeAgad.App;
 
-/// <summary>What people see until they have information of their own. They can start entering it, or look at an example.</summary>
+/// <summary>What people see until they have information of their own. They can start entering it, look at an example, or restore a backup.</summary>
 public partial class WelcomeScreen : UserControl
 {
     private const double WidthForExample = 860;
@@ -21,10 +21,13 @@ public partial class WelcomeScreen : UserControl
 
     public event Action? StartChosen;
     public event Action? ExampleChosen;
+    public event Action? RestoreChosen;
 
     private void Start_Click(object sender, RoutedEventArgs e) => StartChosen?.Invoke();
 
     private void Example_Click(object sender, RoutedEventArgs e) => ExampleChosen?.Invoke();
+
+    private void Restore_Click(object sender, RoutedEventArgs e) => RestoreChosen?.Invoke();
 
     private void Screen_SizeChanged(object sender, SizeChangedEventArgs e)
     {

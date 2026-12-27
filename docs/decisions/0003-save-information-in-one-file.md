@@ -33,4 +33,4 @@ A `copies` folder beside it keeps the save before the current one, and the last 
 - A change to the saved shape must raise `SavedData.CurrentVersion` and convert older files.
 - The file is not encrypted. Anyone who can use the person's Windows account can read it.
 - Uninstalling the app leaves the file in place.
-- The copies are on the same disk, so a separate backup is still needed in case the PC is lost.
+- The copies are on the same disk, so they do not help if the PC is lost. For that, the user can save a backup, which is the same kind of file, wherever they choose.

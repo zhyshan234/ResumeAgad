@@ -22,6 +22,8 @@ public partial class InformationScreen : UserControl
     public InformationScreen() => InitializeComponent();
 
     public event Action? ExampleChosen;
+    public event Action? BackUpChosen;
+    public event Action? RestoreChosen;
 
     public void Open(EditSession session, bool isExample)
     {
@@ -29,7 +31,8 @@ public partial class InformationScreen : UserControl
         SideMenu.SelectedIndex = 0;
         FormSide.ScrollToTop();
 
-        _sections = new SectionsPart(session);
+        // The example is not kept, so there is nothing to back up, and a restore into it would be lost.
+        _sections = isExample ? new SectionsPart(session) : new SectionsPart(session, new BackupPart());
 
         // The menu leaves out sections that are off, and follows them as they are turned on and off.
         PartMenu.ItemsSource = new ListCollectionView(_sections.AllParts)
@@ -49,7 +52,7 @@ public partial class InformationScreen : UserControl
         PartForm.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
-    /// <summary>Shows the information after undo or redo, and opens the part where something changed.</summary>
+    /// <summary>Shows the information after undo, redo or a restore, and opens the part where something changed.</summary>
     public void ShowChange(SavedData before, SavedData now)
     {
         var hadFocus = FormSide.IsKeyboardFocusWithin;
@@ -76,6 +79,10 @@ public partial class InformationScreen : UserControl
             : layout.Pages.Count == 1 ? "1 page"
             : $"{layout.Pages.Count} pages";
     }
+
+    private void BackUp_Click(object sender, RoutedEventArgs e) => BackUpChosen?.Invoke();
+
+    private void Restore_Click(object sender, RoutedEventArgs e) => RestoreChosen?.Invoke();
 
     private void Example_Click(object sender, RoutedEventArgs e) => ExampleChosen?.Invoke();
 

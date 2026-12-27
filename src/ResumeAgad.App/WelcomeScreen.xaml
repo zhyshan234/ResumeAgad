@@ -22,6 +22,8 @@
                     <Button x:Name="StartButton" Content="Start with my _own" Click="Start_Click"
                             Style="{StaticResource MainButton}" Margin="0,0,16,12" />
                     <Button Content="_Look at an example" Click="Example_Click"
+                            Style="{StaticResource SecondButton}" VerticalAlignment="Center" Margin="0,0,16,12" />
+                    <Button Content="_Restore a backup" Click="Restore_Click"
                             Style="{StaticResource SecondButton}" VerticalAlignment="Center" Margin="0,0,0,12" />
                 </WrapPanel>
                 <TextBlock Text="Everything you type stays on this PC." Style="{StaticResource SoftText}" Margin="0,8,0,0" />

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ResumeAgad.Core;
 
 /// <summary>Everything the app saves: the person's information and the resumes made from it.</summary>
@@ -8,9 +10,11 @@ public record SavedData
     public const int CurrentVersion = 2;
 
     public int Version { get; init; } = CurrentVersion;
-    public Profile Profile { get; init; } = new();
-    public ImmutableList<Section> Sections { get; init; } = [];
-    public ImmutableList<Resume> Resumes { get; init; } = [];
+
+    // A file that lacks any of these was not saved by the app, so it must not be opened as if it were empty.
+    [JsonRequired] public Profile Profile { get; init; } = new();
+    [JsonRequired] public ImmutableList<Section> Sections { get; init; } = [];
+    [JsonRequired] public ImmutableList<Resume> Resumes { get; init; } = [];
 
     public SavedData AddSection(Section section) => this with { Sections = Sections.Add(section) };
 

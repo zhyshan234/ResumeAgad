@@ -60,8 +60,9 @@
         </Border>
 
         <Grid>
-            <local:WelcomeScreen x:Name="Welcome" StartChosen="OpenOwn" ExampleChosen="OpenExample" />
-            <local:InformationScreen x:Name="Information" ExampleChosen="OpenExample" />
+            <local:WelcomeScreen x:Name="Welcome" StartChosen="OpenOwn" ExampleChosen="OpenExample" RestoreChosen="Restore" />
+            <local:InformationScreen x:Name="Information" ExampleChosen="OpenExample"
+                                     BackUpChosen="BackUp" RestoreChosen="Restore" />
         </Grid>
     </DockPanel>
 </Window>

@@ -34,6 +34,9 @@ public class EditSession(DataStore? store, SavedData data)
 
     public void DeleteSection(string id) => Change(Data.DeleteSection(id));
 
+    /// <summary>Replaces everything with the data from a backup. Like any other change, this can be undone.</summary>
+    public void Restore(SavedData backup) => Change(backup);
+
     public void Undo() => Step(_undoSteps, _redoSteps);
 
     public void Redo() => Step(_redoSteps, _undoSteps);
