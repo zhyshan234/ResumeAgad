@@ -16,6 +16,6 @@ public static class StartingData
         ],
 
         // A resume with no choices made shows everything that is saved.
-        Resumes = [new Resume { Id = "first", Name = "My first resume" }],
+        Resumes = [new Resume { Id = "first", Name = "My first resume", ChangedAt = DateTimeOffset.Now }],
     };
 }

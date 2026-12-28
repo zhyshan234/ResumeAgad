@@ -5,7 +5,7 @@
 
     <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1,0,0,0">
         <!-- UseLayoutRounding keeps the pages lined up with the screen's pixels, so their text stays sharp. -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto" IsTabStop="True"
+        <ScrollViewer x:Name="Side" VerticalScrollBarVisibility="Auto" IsTabStop="True"
                       FocusVisualStyle="{StaticResource FocusOutline}" AutomationProperties.Name="Resume preview">
             <StackPanel Margin="24,22,24,0">
                 <DockPanel Margin="0,0,0,16">

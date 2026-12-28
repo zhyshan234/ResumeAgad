@@ -16,7 +16,7 @@ namespace ResumeAgad.App;
 public partial class MainWindow : Window
 {
     private const double WidthForLogoAndName = 860;
-    private const double WidthForTabsBesideTools = 640;
+    private const double WidthForTabsBesideTools = 720;
     private const double WidthForBothSides = 860;
 
     private static readonly GridLength Hidden = new(0);
@@ -52,14 +52,20 @@ public partial class MainWindow : Window
         // Without saved information, the welcome screen covers the example until the user chooses.
         Open(_own ?? NewExample());
         ShowWelcome(_own is null);
+
+        // People who are still entering their information go on with that.
+        if (saved?.LastUsedResumeId is not null)
+            EditorTab.IsSelected = true;
     }
 
     private bool ShowsExample => _session != _own;
 
-    private bool ShowsEditor => ResumeTab.IsSelected;
+    private bool ShowsEditor => EditorTab.IsSelected;
 
-    // The app makes one resume for now. Everyone starts with one, and nothing deletes it.
-    private Resume Resume => _session.Data.Resumes[0];
+    private bool ShowsResumes => ResumesTab.IsSelected;
+
+    // The resume that is open in the editor.
+    private Resume Resume => _session.Data.LastUsedResume;
 
     private static EditSession NewExample() => new(store: null, SampleData.Create());
 
@@ -96,7 +102,7 @@ public partial class MainWindow : Window
         Editor.Open(session, Resume);
         InformationTab.IsSelected = true;
         SideMenu.SelectedIndex = 0;
-        ShowPreview();
+        ShowScreen();
         ShowUndoAndRedo();
         SavedMessage.Text = session.HasUnsavedChanges ? "Not saved" : "";
     }
@@ -104,9 +110,10 @@ public partial class MainWindow : Window
     private void ShowWelcome(bool show)
     {
         Welcome.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        Work.Visibility = ScreenMenu.Visibility = Tools.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        ScreenMenu.Visibility = Tools.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         ExampleMessage.Visibility = ShowsExample && !show ? Visibility.Visible : Visibility.Collapsed;
         OwnButton.Content = _own is null ? "Start with my _own" : "Back to my _own";
+        ShowScreen();
         ArrangeHeader();
     }
 
@@ -123,16 +130,42 @@ public partial class MainWindow : Window
 
     private void OpenEditor()
     {
-        ResumeTab.IsSelected = true;
-        ResumeTab.Focus();
+        EditorTab.IsSelected = true;
+        EditorTab.Focus();
+    }
+
+    private void OpenResume(string id)
+    {
+        _session.OpenResume(id);
+        ShowOpenedResume();
+    }
+
+    private void MakeResume()
+    {
+        _session.AddResume();
+        ShowOpenedResume();
+    }
+
+    private void ShowOpenedResume()
+    {
+        SideMenu.SelectedIndex = 0;
+        Preview.ScrollToTop();
+        OpenEditor();
     }
 
     private void ScreenMenu_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // This also runs while the window is being created, before the screens exist.
-        if (!IsInitialized)
-            return;
+        if (IsInitialized)
+            ShowScreen();
+    }
 
+    [MemberNotNull(nameof(_layout))]
+    private void ShowScreen()
+    {
+        var isWelcome = Welcome.Visibility == Visibility.Visible;
+        Resumes.Visibility = ShowsResumes && !isWelcome ? Visibility.Visible : Visibility.Collapsed;
+        Work.Visibility = ShowsResumes || isWelcome ? Visibility.Collapsed : Visibility.Visible;
         Editor.Visibility = PdfButton.Visibility = ShowsEditor ? Visibility.Visible : Visibility.Collapsed;
         Information.Visibility = ShowsEditor ? Visibility.Collapsed : Visibility.Visible;
         ShowPreview();
@@ -192,6 +225,11 @@ public partial class MainWindow : Window
         var buttonHadFocus = button.IsKeyboardFocused;
         var before = _session.Data;
         undoOrRedo();
+
+        // The keys still work when there is nothing to undo or redo.
+        if (_session.Data == before)
+            return;
+
         ShowChange(before);
 
         // After the last step the button turns off, and a button that is off cannot keep the focus.
@@ -203,29 +241,40 @@ public partial class MainWindow : Window
     private void ShowChange(SavedData before)
     {
         var now = _session.Data;
-        var hadFocus = EditSide.IsKeyboardFocusWithin;
+        var hadFocus = EditSide.IsKeyboardFocusWithin || Resumes.IsKeyboardFocusWithin;
         Information.ShowChange(before, now);
 
         if (before.Profile != now.Profile || before.Sections != now.Sections)
         {
             InformationTab.IsSelected = true;
         }
+        else if (before.FindResume(Resume.Id) is { } old && before.Resumes.Count == now.Resumes.Count)
+        {
+            EditorTab.IsSelected = true;
+            Editor.Reveal(now, old, Resume);
+        }
         else
         {
-            ResumeTab.IsSelected = true;
-            Editor.Reveal(now, before.Resumes[0], Resume);
+            // A resume was added or taken away.
+            ResumesTab.IsSelected = true;
+            if (now.Resumes.Find(resume => before.FindResume(resume.Id) is null) is { } added)
+                Resumes.Reveal(added.Id);
         }
 
         // The screen that had the focus may be hidden now, or the menu may have moved to the other tab.
+        FrameworkElement side = ShowsResumes ? Resumes : EditSide;
         if (ScreenMenu.IsKeyboardFocusWithin)
             ((UIElement)ScreenMenu.SelectedItem).Focus();
-        else if (hadFocus && !EditSide.IsKeyboardFocusWithin)
-            EditSide.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        else if (hadFocus && !side.IsKeyboardFocusWithin)
+            side.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     [MemberNotNull(nameof(_layout))]
     private void ShowPreview()
     {
+        if (ShowsResumes)
+            Resumes.Show(_session.Data);
+
         _layout = ResumeLayout.Create(ResumeContent.From(_session.Data, ShowsEditor ? Resume : Everything with { Look = Resume.Look }));
         Preview.Show(_layout, isResume: ShowsEditor);
     }

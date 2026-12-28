@@ -34,12 +34,16 @@ public partial class ResumeScreen : UserControl
     public void Open(EditSession session, Resume resume)
     {
         _session = session;
-        _resumeId = resume.Id;
+        StartWith(resume);
+        ShowChoices(session.Data, resume);
+    }
 
-        // Another person's choices should not stay open.
+    // What was open in another resume should not stay open.
+    private void StartWith(Resume resume)
+    {
+        _resumeId = resume.Id;
         _top.Clear();
         _sections.Clear();
-        ShowChoices(session.Data, resume);
         ContentTab.IsSelected = true;
         Side.ScrollToTop();
     }
@@ -47,6 +51,9 @@ public partial class ResumeScreen : UserControl
     /// <summary>Makes the choices match the saved information and the resume.</summary>
     public void ShowChoices(SavedData data, Resume resume)
     {
+        if (resume.Id != _resumeId)
+            StartWith(resume);
+
         var all = ResumeContent.WithHidden(data, resume.WithSavedWording());
         _top.Show(Choosable.From(all.Profile, resume), resume);
         _sections.Show([.. all.Sections.Select(section => Choosable.From(section, resume))], resume);

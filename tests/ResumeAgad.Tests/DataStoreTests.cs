@@ -243,6 +243,60 @@ public sealed class DataStoreTests : IDisposable
     }
 
     [Fact]
+    public void Information_saved_by_0_3_opens_with_its_resume_unchanged()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(_store.FilePath, """
+            {
+              "Version": 3,
+              "Profile": { "Name": "Alex Sample", "Headline": "Digital Marketing Specialist", "Location": "", "Phone": "(02) 5550 0142", "Email": "", "Links": [] },
+              "Sections": [
+                { "Id": "summary", "Kind": "Text", "Title": "Summary", "IsOn": true, "Text": "Digital marketer", "Entries": [] },
+                {
+                  "Id": "skills", "Kind": "Skills", "Title": "Skills", "IsOn": true, "Text": "",
+                  "Entries": [
+                    { "Id": "s1", "Title": "Marketing", "Organization": "", "Dates": "", "Location": "", "Tools": "", "Link": "", "Text": "Email", "Points": [] },
+                    { "Id": "s2", "Title": "Design", "Organization": "", "Dates": "", "Location": "", "Tools": "", "Link": "", "Text": "Posters", "Points": [] }
+                  ]
+                }
+              ],
+              "Resumes": [
+                {
+                  "Id": "first", "Name": "My first resume", "JobPosting": "", "HiddenIds": ["phone"], "SectionOrder": ["skills", "summary"],
+                  "ItemOrder": { "skills": ["s2", "s1"] }, "Headline": "Marketer", "SectionTitles": { "summary": "About me" },
+                  "Wording": { "s1": "Email campaigns" },
+                  "Look": { "Font": "Sans", "TextSize": 11, "LineSpacing": "Tight", "Margins": "Narrow", "HeadingColor": "Navy" }
+                }
+              ]
+            }
+            """);
+
+        var data = Assert.IsType<LoadResult.Loaded>(_store.Load()).Data;
+        var resume = Assert.Single(data.Resumes);
+        var shown = ResumeContent.From(data, resume);
+
+        Assert.Same(resume, data.LastUsedResume);
+        Assert.Equal(("My first resume", null), (resume.Name, resume.ChangedAt));
+        Assert.Equal(("Marketer", ""), (shown.Profile.Headline, shown.Profile.Phone));
+        Assert.Equal(["Skills", "About me"], shown.Sections.Select(section => section.Title));
+        Assert.Equal(["Posters", "Email campaigns"], shown.Sections[0].Entries.Select(entry => entry.Text));
+        Assert.Equal(
+            new ResumeLook
+            {
+                Font = ResumeFont.Sans,
+                TextSize = 11,
+                LineSpacing = LineSpacing.Tight,
+                Margins = Margins.Narrow,
+                HeadingColor = HeadingColor.Navy,
+            },
+            shown.Look);
+
+        // Saving it in the new shape keeps it the same too.
+        _store.Save(data);
+        Assert.Equivalent(data with { Version = SavedData.CurrentVersion }, Assert.IsType<LoadResult.Loaded>(_store.Load()).Data, strict: true);
+    }
+
+    [Fact]
     public void The_file_says_which_version_saved_it()
     {
         _store.Save(new SavedData { Version = 0 });
