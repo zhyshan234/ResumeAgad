@@ -41,7 +41,7 @@ public partial class App : Application
     // A box without line breaks would keep only the first line, and lose the rest of a sentence copied from a PDF.
     private static void JoinPastedLines(object sender, DataObjectPastingEventArgs e)
     {
-        if (e.DataObject.GetData(DataFormats.UnicodeText) is string text)
+        if (sender is TextBox { AcceptsReturn: false } && e.DataObject.GetData(DataFormats.UnicodeText) is string text)
             e.DataObject = new DataObject(DataFormats.UnicodeText, string.Join(' ', text.Split(LineBreaks, StringSplitOptions.RemoveEmptyEntries)));
     }
 

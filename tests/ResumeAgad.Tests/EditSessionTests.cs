@@ -338,6 +338,52 @@ public sealed class EditSessionTests : IDisposable
         JsonSerializer.Serialize(ResumeContent.From(_session.Data, _session.Data.FindResume(resumeId)!));
 
     [Fact]
+    public void Each_resume_keeps_its_own_job_posting_with_its_line_breaks()
+    {
+        const string posting = "Content Writer, Example Bank\r\n\r\nWhat you will do\n\t- Write articles\n  • Edit “stories” for ₱ and 🎓\n\n";
+        var before = SampleData.Create();
+
+        _session.ChangeJobPosting("r2", posting);
+        Assert.True(_session.TrySave());
+
+        var saved = Loaded();
+        Assert.Equal(posting, saved.Resumes[1].JobPosting);
+        Assert.Equivalent(before.Resumes[0], saved.Resumes[0], strict: true);
+        Assert.Equivalent(before.Resumes[1] with { JobPosting = posting, ChangedAt = Now }, saved.Resumes[1], strict: true);
+        Assert.Equivalent(before.Sections, saved.Sections, strict: true);
+    }
+
+    [Fact]
+    public void Typing_in_a_job_posting_is_undone_in_one_step()
+    {
+        foreach (var text in new[] { "E", "Ed", "Ed\r\n", "Ed\r\ni" })
+            _session.ChangeJobPosting("r2", text);
+
+        _session.Undo();
+        Assert.Equal("", _session.Data.Resumes[1].JobPosting);
+        Assert.False(_session.CanUndo);
+
+        _session.Redo();
+        Assert.Equal("Ed\r\ni", _session.Data.Resumes[1].JobPosting);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("X")]
+    [InlineData("Another job posting")]
+    public void Undo_brings_back_a_job_posting_that_was_replaced_right_after_it_was_pasted(string replacement)
+    {
+        _session.ChangeJobPosting("r2", "A long job posting");
+        _session.ChangeJobPosting("r2", replacement);
+
+        _session.Undo();
+        Assert.Equal("A long job posting", _session.Data.Resumes[1].JobPosting);
+
+        _session.Undo();
+        Assert.Equal("", _session.Data.Resumes[1].JobPosting);
+    }
+
+    [Fact]
     public void A_new_resume_shows_everything_is_opened_and_is_saved()
     {
         var before = SampleData.Create();

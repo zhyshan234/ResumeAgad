@@ -45,6 +45,14 @@ public class EditSession(DataStore? store, SavedData data, TimeProvider? clock =
             Data.ChangeResume(id, resume => change(resume) with { ChangedAt = _clock.GetLocalNow() }) with { LastUsedResumeId = id },
             typingIn);
 
+    /// <summary>Changes the job posting kept with a resume. Pasting, or removing a lot at once, is a step of its own, so undo can bring back what it replaced.</summary>
+    public void ChangeJobPosting(string id, string text)
+    {
+        // One key adds or removes two characters at most, such as Enter.
+        var isTyping = Math.Abs(text.Length - Data.FindResume(id)!.JobPosting.Length) <= 2;
+        ChangeResume(id, resume => resume with { JobPosting = text }, isTyping ? $"{id} job posting" : null);
+    }
+
     /// <summary>Makes a resume that shows everything, or a copy of another one, and opens it.</summary>
     /// <param name="name">What to call it. If this is blank, it gets a numbered name.</param>
     /// <param name="copyOf">The ID of the resume to copy, or null to start with everything.</param>

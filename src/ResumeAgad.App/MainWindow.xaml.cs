@@ -100,8 +100,9 @@ public partial class MainWindow : Window
 
         Information.Open(session, ShowsExample);
         Editor.Open(session, Resume);
+        Posting.Show(session, Resume);
         InformationTab.IsSelected = true;
-        SideMenu.SelectedIndex = 0;
+        EditSideTab.IsSelected = PreviewTab.IsSelected = true;
         ShowScreen();
         ShowUndoAndRedo();
         SavedMessage.Text = session.HasUnsavedChanges ? "Not saved" : "";
@@ -159,7 +160,7 @@ public partial class MainWindow : Window
 
     private void ShowOpenedResume()
     {
-        SideMenu.SelectedIndex = 0;
+        EditSideTab.IsSelected = PreviewTab.IsSelected = true;
         Preview.ScrollToTop();
         OpenEditor();
     }
@@ -179,6 +180,13 @@ public partial class MainWindow : Window
         Work.Visibility = ShowsResumes || isWelcome ? Visibility.Collapsed : Visibility.Visible;
         Editor.Visibility = PdfButton.Visibility = ShowsEditor ? Visibility.Visible : Visibility.Collapsed;
         Information.Visibility = ShowsEditor ? Visibility.Collapsed : Visibility.Visible;
+
+        // My information has no job posting.
+        PostingSideTab.Visibility = ShowsEditor ? Visibility.Visible : Visibility.Collapsed;
+        if (InformationTab.IsSelected && PostingSideTab.IsSelected)
+            EditSideTab.IsSelected = true;
+
+        ShowSides();
         ShowPreview();
     }
 
@@ -186,18 +194,39 @@ public partial class MainWindow : Window
 
     private void SideMenu_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (IsInitialized)
-            ShowSides();
+        if (!IsInitialized)
+            return;
+
+        // The menu beside the editor follows, so the same thing shows after the window is made wider.
+        if (!EditSideTab.IsSelected)
+            (PostingSideTab.IsSelected ? PostingTab : PreviewTab).IsSelected = true;
+        ShowSides();
     }
+
+    private void ReadMenu_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsInitialized)
+            return;
+
+        if (!EditSideTab.IsSelected)
+            (PostingTab.IsSelected ? PostingSideTab : PreviewSideTab).IsSelected = true;
+        ShowSides();
+    }
+
+    private bool BothSidesFit => Work.ActualWidth >= WidthForBothSides;
 
     private void ShowSides()
     {
-        var bothFit = Work.ActualWidth >= WidthForBothSides;
-        var previewChosen = SideMenu.SelectedIndex == 1;
+        var bothFit = BothSidesFit;
+        var editChosen = EditSideTab.IsSelected;
+        var showsPosting = ShowsEditor && PostingTab.IsSelected;
 
         SideMenu.Visibility = bothFit ? Visibility.Collapsed : Visibility.Visible;
-        ShowSide(EditSide, EditColumn, bothFit || !previewChosen);
-        ShowSide(Preview, PreviewColumn, bothFit || previewChosen);
+        ReadMenu.Visibility = bothFit && ShowsEditor ? Visibility.Visible : Visibility.Collapsed;
+        Posting.Visibility = showsPosting ? Visibility.Visible : Visibility.Collapsed;
+        Preview.Visibility = showsPosting ? Visibility.Collapsed : Visibility.Visible;
+        ShowSide(EditSide, EditColumn, bothFit || editChosen);
+        ShowSide(ReadSide, ReadColumn, bothFit || !editChosen);
     }
 
     // A hidden side is also collapsed, so the keyboard skips it.
@@ -210,6 +239,7 @@ public partial class MainWindow : Window
     private void Session_Changed()
     {
         Editor.ShowChoices(_session.Data, Resume);
+        Posting.Show(_session, Resume);
         ShowPreview();
         ShowUndoAndRedo();
 
@@ -254,7 +284,7 @@ public partial class MainWindow : Window
     private void ShowChange(SavedData before)
     {
         var now = _session.Data;
-        var hadFocus = EditSide.IsKeyboardFocusWithin || Resumes.IsKeyboardFocusWithin;
+        var hadFocus = EditSide.IsKeyboardFocusWithin || Posting.IsKeyboardFocusWithin || Resumes.IsKeyboardFocusWithin;
         Information.ShowChange(before, now);
 
         if (before.Profile != now.Profile || before.Sections != now.Sections)
@@ -264,7 +294,17 @@ public partial class MainWindow : Window
         else if (before.FindResume(Resume.Id) is { } old && before.Resumes.Count == now.Resumes.Count)
         {
             EditorTab.IsSelected = true;
-            Editor.Reveal(now, old, Resume);
+            if (old.JobPosting != Resume.JobPosting)
+            {
+                ShowPosting();
+            }
+            else
+            {
+                // In a narrow window, the job posting covers the editor.
+                if (PostingSideTab.IsSelected)
+                    EditSideTab.IsSelected = true;
+                Editor.Reveal(now, old, Resume);
+            }
         }
         else
         {
@@ -274,12 +314,20 @@ public partial class MainWindow : Window
                 Resumes.Reveal(added.Id);
         }
 
-        // The screen that had the focus may be hidden now, or the menu may have moved to the other tab.
-        FrameworkElement side = ShowsResumes ? Resumes : EditSide;
-        if (ScreenMenu.IsKeyboardFocusWithin)
-            ((UIElement)ScreenMenu.SelectedItem).Focus();
-        else if (hadFocus && !side.IsKeyboardFocusWithin)
+        // The screen that had the focus may be hidden now, or a menu may have moved to another tab.
+        FrameworkElement side = ShowsResumes ? Resumes : EditSide.IsVisible ? EditSide : Posting;
+        var focusStayed = side.IsKeyboardFocusWithin || Posting is { IsVisible: true, IsKeyboardFocusWithin: true };
+        if (new[] { ScreenMenu, SideMenu, ReadMenu }.FirstOrDefault(menu => menu.IsKeyboardFocusWithin) is { } menu)
+            ((UIElement)menu.SelectedItem).Focus();
+        else if (hadFocus && !focusStayed)
             side.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private void ShowPosting()
+    {
+        PostingTab.IsSelected = true;
+        if (!BothSidesFit)
+            PostingSideTab.IsSelected = true;
     }
 
     [MemberNotNull(nameof(_layout))]
