@@ -32,21 +32,9 @@ public partial class ResumeLayout
         _margin = MarginOf(look);
         _contentWidth = PageLayout.PageWidth - 2 * _margin;
         _textSize = look.TextSize;
-        _lineSpacing = look.LineSpacing switch
-        {
-            LineSpacing.Tight => 1.15,
-            LineSpacing.Roomy => 1.45,
-            _ => 1.3,
-        };
-
-        // Text needs a contrast of at least 4.5:1 with the white page.
-        (_headingColor, _linkColor) = look.HeadingColor switch
-        {
-            HeadingColor.Navy => ("#1f3f75", "#1f3f75"),
-            HeadingColor.Maroon => ("#7a1f35", "#7a1f35"),
-            HeadingColor.Teal => ("#0f5c63", "#0f5c63"),
-            _ => (Ink, "#1d4ed8"),
-        };
+        _lineSpacing = LineSpacingOf(look);
+        _headingColor = HeadingColorOf(look);
+        _linkColor = look.HeadingColor == HeadingColor.Black ? "#1d4ed8" : _headingColor;
 
         _plain = new(look.Font, FontFace.Regular, _textSize, Ink);
         _bold = _plain with { Face = FontFace.Bold };
@@ -64,6 +52,23 @@ public partial class ResumeLayout
         Margins.Narrow => 32,
         Margins.Wide => 56,
         _ => 42,
+    };
+
+    /// <summary>The distance between lines, times the text size.</summary>
+    public static double LineSpacingOf(ResumeLook look) => look.LineSpacing switch
+    {
+        LineSpacing.Tight => 1.15,
+        LineSpacing.Roomy => 1.45,
+        _ => 1.3,
+    };
+
+    // Text needs a contrast of at least 4.5:1 with the white page.
+    public static string HeadingColorOf(ResumeLook look) => look.HeadingColor switch
+    {
+        HeadingColor.Navy => "#1f3f75",
+        HeadingColor.Maroon => "#7a1f35",
+        HeadingColor.Teal => "#0f5c63",
+        _ => Ink,
     };
 
     private PageLayout LayOut(ResumeContent content) =>
