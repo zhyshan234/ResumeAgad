@@ -135,8 +135,34 @@ public class ResumePdfTests
     [InlineData("Alex Sample", "Nurse/Caregiver: Manila?", "Alex Sample - Nurse Caregiver Manila")]
     [InlineData("Alex Sample Jr.", "", "Alex Sample Jr")]
     [InlineData("", " ", "Resume")]
+    [InlineData("Alex Sample", " ", "Alex Sample")]
+    [InlineData("", "Content writer", "Content writer")]
+    [InlineData("Alex Sample", "Nurse, St. Luke's", "Alex Sample - Nurse, St. Luke's")]
+    [InlineData("Alex Sample", "<a|b>\t\"c\"\\d*", "Alex Sample - a b c d")]
+    [InlineData("Alex Sample", "Con", "Alex Sample - Con")]
+    [InlineData("", "Con", "Resume - Con")]
+    [InlineData("", "nul.v2", "Resume - nul.v2")]
+    [InlineData("", "LPT1", "Resume - LPT1")]
+    [InlineData("", "Console operator", "Console operator")]
     public void Suggested_file_names_work_on_Windows(string personName, string resumeName, string expected)
     {
         Assert.Equal(expected, ResumePdf.SuggestFileName(personName, resumeName));
+    }
+
+    [Fact]
+    public void Long_suggested_file_names_are_cut_short()
+    {
+        var name = ResumePdf.SuggestFileName("Alex Sample", new string('a', 300));
+
+        Assert.StartsWith("Alex Sample - aaa", name);
+        Assert.Equal(120, name.Length);
+    }
+
+    [Fact]
+    public void Cutting_a_file_name_short_does_not_split_a_character()
+    {
+        var name = ResumePdf.SuggestFileName("", new string('a', 119) + "🎓 and more");
+
+        Assert.Equal(new string('a', 119), name);
     }
 }

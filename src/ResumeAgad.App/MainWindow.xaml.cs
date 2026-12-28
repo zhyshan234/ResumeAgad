@@ -142,7 +142,11 @@ public partial class MainWindow : Window
 
     private void MakeResume()
     {
-        _session.AddResume();
+        var dialog = new NewResumeDialog { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        _session.AddResume(dialog.ResumeName);
         ShowOpenedResume();
     }
 
@@ -276,7 +280,7 @@ public partial class MainWindow : Window
             Resumes.Show(_session.Data);
 
         _layout = ResumeLayout.Create(ResumeContent.From(_session.Data, ShowsEditor ? Resume : Everything with { Look = Resume.Look }));
-        Preview.Show(_layout, isResume: ShowsEditor);
+        Preview.Show(_layout, resumeName: ShowsEditor ? Resume.Label : null);
     }
 
     private void StartSaveTimer(TimeSpan pause)
@@ -363,8 +367,8 @@ public partial class MainWindow : Window
         var dialog = new SaveFileDialog
         {
             Title = "Save as PDF",
-            // The resume's own name is left out until the user can change it.
-            FileName = ResumePdf.SuggestFileName(_session.Data.Profile.Name, resumeName: ""),
+            // With the extension added here, a period in a name such as "St. Luke's" is not taken for the start of one.
+            FileName = ResumePdf.SuggestFileName(_session.Data.Profile.Name, Resume.Name) + ".pdf",
             Filter = "PDF file (*.pdf)|*.pdf",
             DefaultExt = ".pdf",
         };

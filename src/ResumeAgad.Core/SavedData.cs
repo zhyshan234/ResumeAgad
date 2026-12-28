@@ -34,14 +34,18 @@ public record SavedData
     public SavedData DeleteSection(string id) => this with { Sections = Sections.RemoveAll(section => section.Id == id) };
 
     /// <summary>Adds a resume with no choices made, so it shows everything that is saved.</summary>
-    public SavedData AddResume(string id, DateTimeOffset now)
+    /// <param name="name">What to call it. If this is blank, it gets a numbered name.</param>
+    public SavedData AddResume(string id, string name, DateTimeOffset now)
     {
-        // Each of these numbers could be taken by one resume at most, so one of them is free.
-        var name = Enumerable.Range(Resumes.Count + 1, Resumes.Count + 1)
-            .Select(number => $"Resume {number}")
-            .First(name => Resumes.All(resume => resume.Name != name));
+        name = string.IsNullOrWhiteSpace(name) ? NextNumberedName() : name.Trim();
         return this with { Resumes = Resumes.Add(new Resume { Id = id, Name = name, ChangedAt = now }) };
     }
+
+    // Each of these numbers could be taken by one resume at most, so one of them is free.
+    private string NextNumberedName() =>
+        Enumerable.Range(Resumes.Count + 1, Resumes.Count + 1)
+            .Select(number => $"Resume {number}")
+            .First(name => Resumes.All(resume => resume.Label != name));
 
     public SavedData ChangeResume(string id, Func<Resume, Resume> change) =>
         this with { Resumes = [.. Resumes.Select(resume => resume.Id == id ? change(resume) : resume)] };

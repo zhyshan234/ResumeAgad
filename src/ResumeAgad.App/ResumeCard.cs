@@ -11,7 +11,7 @@ public record ResumeCard(string Id, string Name, string PageCount, string LastCh
         var layout = ResumeLayout.Create(ResumeContent.From(data, resume));
         return new ResumeCard(
             resume.Id,
-            resume.Name,
+            resume.Label,
             layout switch
             {
                 { IsBlank: true } => "Nothing on it yet",

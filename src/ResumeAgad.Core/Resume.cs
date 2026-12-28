@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ResumeAgad.Core;
 
 /// <summary>
@@ -6,7 +8,13 @@ namespace ResumeAgad.Core;
 public record Resume
 {
     public required string Id { get; init; }
+
+    /// <summary>What the user calls this resume. It can be blank, so screens show <see cref="Label"/> instead.</summary>
     public string Name { get; init; } = "";
+
+    /// <summary>The name to show on screens, even when the user left it blank.</summary>
+    [JsonIgnore] public string Label => string.IsNullOrWhiteSpace(Name) ? "Unnamed resume" : Name.Trim();
+
     public string JobPosting { get; init; } = "";
 
     /// <summary>When the resume was made or its choices last changed, or null if that was before the app kept track.</summary>

@@ -46,10 +46,11 @@ public class EditSession(DataStore? store, SavedData data, TimeProvider? clock =
             typingIn);
 
     /// <summary>Makes a resume that shows everything, and opens it.</summary>
-    public void AddResume()
+    /// <param name="name">What to call it. If this is blank, it gets a numbered name.</param>
+    public void AddResume(string name = "")
     {
         var id = Guid.NewGuid().ToString();
-        Change(Data.AddResume(id, _clock.GetLocalNow()) with { LastUsedResumeId = id });
+        Change(Data.AddResume(id, name, _clock.GetLocalNow()) with { LastUsedResumeId = id });
     }
 
     /// <summary>Remembers which resume is open. This changes nothing in it, so it is not a step to undo.</summary>
