@@ -6,6 +6,8 @@ namespace ResumeAgad.Tests;
 
 public sealed class EditSessionTests : IDisposable
 {
+    private static readonly DateTimeOffset Now = new(2027, 1, 4, 10, 0, 0, TimeSpan.FromHours(8));
+
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"ResumeAgad-{Guid.NewGuid()}");
     private readonly DataStore _store;
     private readonly EditSession _session;
@@ -13,13 +15,20 @@ public sealed class EditSessionTests : IDisposable
     public EditSessionTests()
     {
         _store = new DataStore(_folder);
-        _session = new EditSession(_store, SampleData.Create());
+        _session = new EditSession(_store, SampleData.Create(), new FixedClock());
     }
 
     public void Dispose()
     {
         if (Directory.Exists(_folder))
             Directory.Delete(_folder, recursive: true);
+    }
+
+    private class FixedClock : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.CreateCustomTimeZone("Test", Now.Offset, null, null);
+
+        public override DateTimeOffset GetUtcNow() => Now.ToUniversalTime();
     }
 
     private void Rename(string name) => _session.ChangeProfile(profile => profile with { Name = name });
@@ -225,7 +234,7 @@ public sealed class EditSessionTests : IDisposable
 
         _session.ChangeResume("r1", resume => resume.Show(id));
         Assert.True(_session.TrySave());
-        Assert.Equivalent(before, Loaded(), strict: true);
+        Assert.Equivalent(before.ChangeResume("r1", resume => resume with { ChangedAt = Now }), Loaded(), strict: true);
     }
 
     [Theory]
@@ -323,6 +332,161 @@ public sealed class EditSessionTests : IDisposable
 
         var jobs = ResumeContent.From(_session.Data, _session.Data.Resumes[0]).Sections.Single(section => section.Id == "experience").Entries;
         Assert.Equal(["j1a", "j1b", "j1c", "new"], jobs[0].Points.Select(point => point.Id));
+    }
+
+    private string Shown(string resumeId) =>
+        JsonSerializer.Serialize(ResumeContent.From(_session.Data, _session.Data.FindResume(resumeId)!));
+
+    [Fact]
+    public void A_new_resume_shows_everything_is_opened_and_is_saved()
+    {
+        var before = SampleData.Create();
+
+        _session.AddResume();
+        Assert.True(_session.TrySave());
+
+        var saved = Loaded();
+        Assert.Equal(3, saved.Resumes.Count);
+        Assert.Equivalent(before.Resumes, saved.Resumes.Take(2), strict: true);
+        Assert.Equivalent(before.Sections, saved.Sections, strict: true);
+
+        var made = saved.LastUsedResume;
+        Assert.Equal(saved.Resumes[2].Id, made.Id);
+        Assert.Equal(("Resume 3", "", Now), (made.Name, made.JobPosting, made.ChangedAt));
+        var content = ResumeContent.From(saved, made);
+        Assert.Equivalent(before.Profile, content.Profile, strict: true);
+        Assert.Equivalent(before.Sections, content.Sections, strict: true);
+        Assert.Equal(new ResumeLook(), content.Look);
+    }
+
+    [Fact]
+    public void New_resumes_have_different_ids_and_names()
+    {
+        _session.ChangeResume("r1", resume => resume with { Name = "Resume 3" });
+        _session.AddResume();
+        _session.AddResume();
+
+        Assert.Equal(["Resume 3", "Content writer", "Resume 4", "Resume 5"], _session.Data.Resumes.Select(resume => resume.Name));
+        Assert.Equal(4, _session.Data.Resumes.Select(resume => resume.Id).Distinct().Count());
+    }
+
+    [Fact]
+    public void Adding_a_resume_is_undone_and_redone_in_one_step()
+    {
+        var before = _session.Data;
+        _session.AddResume();
+        var after = _session.Data;
+
+        _session.Undo();
+        Assert.Same(before, _session.Data);
+        Assert.Equal("r1", _session.Data.LastUsedResume.Id);
+
+        _session.Redo();
+        Assert.Equal(after.Resumes, _session.Data.Resumes);
+    }
+
+    [Fact]
+    public void Changing_a_new_resume_changes_no_other()
+    {
+        _session.AddResume();
+        var id = _session.Data.LastUsedResume.Id;
+        var others = (Shown("r1"), Shown("r2"));
+        var summary = RewordableText.TextOf(_session.Data.Sections[0]);
+
+        _session.ChangeResume(id, resume => resume.Hide("j1").Hide(ProfileDetail.Phone));
+        _session.ChangeResume(id, resume => resume.MoveTo("projects", "summary", _session.Data));
+        _session.ChangeResume(id, resume => summary.Reword(resume, "Only here"));
+        _session.ChangeResume(id, resume => resume with { Look = Looks.Roomiest });
+
+        Assert.Contains("Only here", Shown(id));
+        Assert.Equal(others, (Shown("r1"), Shown("r2")));
+        Assert.Equivalent(SampleData.Create().Resumes, _session.Data.Resumes.Take(2), strict: true);
+    }
+
+    [Fact]
+    public void Changing_the_information_updates_every_resume_except_reworded_text()
+    {
+        _session.AddResume();
+        var id = _session.Data.LastUsedResume.Id;
+        var times = _session.Data.Resumes.Select(resume => resume.ChangedAt).ToList();
+
+        // The second resume words the summary in its own way.
+        _session.ChangeSection("summary", section => section with { Text = "New summary" });
+        Rename("Sam Sample");
+
+        Assert.All(["r1", "r2", id], resumeId => Assert.Contains("Sam Sample", Shown(resumeId)));
+        Assert.All(["r1", id], resumeId => Assert.Contains("New summary", Shown(resumeId)));
+        Assert.DoesNotContain("New summary", Shown("r2"));
+        Assert.Equal(times, _session.Data.Resumes.Select(resume => resume.ChangedAt));
+    }
+
+    [Fact]
+    public void Changing_a_resume_saves_when_and_that_it_was_used_last()
+    {
+        _session.ChangeResume("r2", resume => resume.Hide("j2"));
+        Assert.True(_session.TrySave());
+
+        Assert.Equal(Now, Loaded().Resumes[1].ChangedAt);
+        Assert.Equal(SampleData.Create().Resumes[0].ChangedAt, Loaded().Resumes[0].ChangedAt);
+        Assert.Equal("r2", Loaded().LastUsedResume.Id);
+    }
+
+    [Fact]
+    public void The_resume_opened_last_is_saved_without_changing_it_or_adding_a_step()
+    {
+        _session.OpenResume("r2");
+        Assert.True(_session.TrySave());
+
+        Assert.Equal("r2", Loaded().LastUsedResume.Id);
+        Assert.Equivalent(SampleData.Create().Resumes, Loaded().Resumes, strict: true);
+        Assert.False(_session.CanUndo);
+    }
+
+    [Fact]
+    public void Opening_the_resume_that_is_open_saves_nothing()
+    {
+        _session.OpenResume("r1");
+
+        Assert.False(_session.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void Undo_and_redo_open_the_resume_they_change()
+    {
+        _session.ChangeResume("r1", resume => resume.Hide("j2"));
+        _session.OpenResume("r2");
+
+        _session.Undo();
+        Assert.Equal("r1", _session.Data.LastUsedResume.Id);
+
+        _session.OpenResume("r2");
+        _session.Redo();
+        Assert.Equal("r1", _session.Data.LastUsedResume.Id);
+    }
+
+    [Fact]
+    public void Undoing_a_change_to_the_information_keeps_the_open_resume_open()
+    {
+        Rename("Sam Sample");
+        _session.OpenResume("r2");
+
+        _session.Undo();
+
+        Assert.Equal("Alex Sample", _session.Data.Profile.Name);
+        Assert.Equal("r2", _session.Data.LastUsedResume.Id);
+    }
+
+    [Fact]
+    public void Typing_in_the_same_box_of_another_resume_is_another_step()
+    {
+        _session.ChangeResume("r1", resume => resume.Reword("summary", "One"), typingIn: "summary");
+        _session.OpenResume("r2");
+        _session.ChangeResume("r2", resume => resume.Reword("summary", "Two"), typingIn: "summary");
+
+        _session.Undo();
+
+        Assert.Equal("One", _session.Data.Resumes[0].Wording["summary"]);
+        Assert.Equal(SampleData.Create().Resumes[1].Wording["summary"], _session.Data.Resumes[1].Wording["summary"]);
     }
 
     private void TypeName(params string[] texts)

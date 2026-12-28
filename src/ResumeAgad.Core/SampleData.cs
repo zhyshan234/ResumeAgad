@@ -172,6 +172,7 @@ public static class SampleData
             {
                 Id = "r1",
                 Name = "Digital marketing specialist",
+                ChangedAt = new DateTimeOffset(2026, 12, 21, 9, 30, 0, TimeSpan.FromHours(8)),
                 JobPosting = "Digital Marketing Specialist (made-up example)\n\nWhat you will do\n- Plan and run email campaigns for our online store\n- Manage paid ads on Facebook and Instagram\n- Report results to the team every week\n\nWhat we are looking for\n- 3 or more years in digital marketing\n- Experience with A/B testing and Google Analytics\n- Clear written English",
                 HiddenIds = ["l2", "j1d", "j2c", "j3", "p2", "s2", "e1a"],
                 SectionOrder = ["summary", "experience", "projects", "skills", "education", "certs"],
@@ -180,6 +181,7 @@ public static class SampleData
             {
                 Id = "r2",
                 Name = "Content writer",
+                ChangedAt = new DateTimeOffset(2026, 12, 18, 14, 15, 0, TimeSpan.FromHours(8)),
                 Headline = "Content Writer",
                 HiddenIds = ["j1b", "j1c", "j2b", "p1", "s1", "c1", "certs", "l1", "e1a"],
                 SectionOrder = ["summary", "experience", "projects", "skills", "education", "certs"],
@@ -196,5 +198,7 @@ public static class SampleData
                 }.ToImmutableDictionary(),
             },
         ],
+
+        LastUsedResumeId = "r1",
     };
 }

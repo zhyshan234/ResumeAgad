@@ -5,8 +5,12 @@ namespace ResumeAgad.Core.Storage;
 /// They can be undone until the app closes.
 /// </summary>
 /// <param name="store">Where changes are saved, or null for the example, which is never saved.</param>
-public class EditSession(DataStore? store, SavedData data)
+/// <param name="clock">Tells when a resume is changed. Tests pass their own.</param>
+public class EditSession(DataStore? store, SavedData data, TimeProvider? clock = null)
 {
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
+
     // The data never changes in place, so each step can keep all of it and share the parts that stayed the same.
     private readonly Stack<SavedData> _undoSteps = new();
     private readonly Stack<SavedData> _redoSteps = new();
@@ -37,7 +41,27 @@ public class EditSession(DataStore? store, SavedData data)
     /// <summary>Changes what one resume shows. The saved information stays the same.</summary>
     /// <param name="typingIn">Names the box being typed in, if any. Typing in the same box again is part of the same step.</param>
     public void ChangeResume(string id, Func<Resume, Resume> change, string? typingIn = null) =>
-        Change(Data.ChangeResume(id, change), typingIn);
+        Change(
+            Data.ChangeResume(id, resume => change(resume) with { ChangedAt = _clock.GetLocalNow() }) with { LastUsedResumeId = id },
+            typingIn);
+
+    /// <summary>Makes a resume that shows everything, and opens it.</summary>
+    public void AddResume()
+    {
+        var id = Guid.NewGuid().ToString();
+        Change(Data.AddResume(id, _clock.GetLocalNow()) with { LastUsedResumeId = id });
+    }
+
+    /// <summary>Remembers which resume is open. This changes nothing in it, so it is not a step to undo.</summary>
+    public void OpenResume(string id)
+    {
+        if (id == Data.LastUsedResume.Id)
+            return;
+
+        // Typing in the same box of another resume is another step.
+        _typingIn = null;
+        Replace(Data with { LastUsedResumeId = id });
+    }
 
     /// <summary>Replaces everything with the data from a backup. Like any other change, this can be undone.</summary>
     public void Restore(SavedData backup) => Change(backup);
@@ -53,7 +77,15 @@ public class EditSession(DataStore? store, SavedData data)
 
         to.Push(Data);
         _typingIn = null;
-        Replace(from.Pop());
+        Replace(KeepResumeOpen(Data, from.Pop()));
+    }
+
+    // Undo and redo open the resume they change. Otherwise the open one stays open, unless the step removes it.
+    private static SavedData KeepResumeOpen(SavedData before, SavedData now)
+    {
+        var changed = now.Resumes.Find(resume => before.FindResume(resume.Id) is { } old && old != resume);
+        var openId = changed?.Id ?? before.LastUsedResumeId;
+        return openId == now.LastUsedResumeId || now.FindResume(openId) is null ? now : now with { LastUsedResumeId = openId };
     }
 
     private void Change(SavedData data, string? typingIn = null)

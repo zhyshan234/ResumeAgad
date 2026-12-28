@@ -9,6 +9,9 @@ public record Resume
     public string Name { get; init; } = "";
     public string JobPosting { get; init; } = "";
 
+    /// <summary>When the resume was made or its choices last changed, or null if that was before the app kept track.</summary>
+    public DateTimeOffset? ChangedAt { get; init; }
+
     /// <summary>IDs of the profile details, links, sections, entries and points this resume leaves out.</summary>
     public ImmutableHashSet<string> HiddenIds { get; init; } = [];
 

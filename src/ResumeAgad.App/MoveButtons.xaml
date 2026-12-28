@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False">
 
-    <!-- Narrower than other icon buttons, because every row in My resume has them beside its text. -->
+    <!-- Narrower than other icon buttons, because every row in the editor has them beside its text. -->
     <StackPanel Orientation="Horizontal">
         <Button x:Name="UpButton" Content="{StaticResource UpArrow}" Click="MoveUp_Click" Style="{StaticResource IconButton}" Width="30"
                 IsEnabled="{Binding CanMoveUp}" ToolTip="Move up"

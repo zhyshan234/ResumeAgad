@@ -26,7 +26,8 @@
                          ItemContainerStyle="{StaticResource TabItem}" VerticalAlignment="Center"
                          SelectedIndex="0" SelectionChanged="ScreenMenu_SelectionChanged" AutomationProperties.Name="Screens">
                     <ListBoxItem x:Name="InformationTab" Content="My information" />
-                    <ListBoxItem x:Name="ResumeTab" Content="My resume" />
+                    <ListBoxItem x:Name="EditorTab" Content="Editor" />
+                    <ListBoxItem x:Name="ResumesTab" Content="My resumes" />
                 </ListBox>
                 <DockPanel x:Name="Tools">
                     <Button x:Name="PdfButton" DockPanel.Dock="Right" Content="_Save as PDF" Click="SaveAsPdf_Click"
@@ -91,6 +92,8 @@
                     <local:ResumePreview x:Name="Preview" Grid.Column="1" ChooseChosen="OpenEditor" />
                 </Grid>
             </DockPanel>
+
+            <local:ResumesScreen x:Name="Resumes" NewChosen="MakeResume" OpenChosen="OpenResume" Visibility="Collapsed" />
         </Grid>
     </DockPanel>
 </Window>

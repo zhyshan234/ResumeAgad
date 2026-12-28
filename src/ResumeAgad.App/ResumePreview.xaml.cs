@@ -26,5 +26,7 @@ public partial class ResumePreview : UserControl
         };
     }
 
+    public void ScrollToTop() => Side.ScrollToTop();
+
     private void Choose_Click(object sender, RoutedEventArgs e) => ChooseChosen?.Invoke();
 }

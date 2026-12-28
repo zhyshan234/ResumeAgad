@@ -180,10 +180,10 @@
 
     <!-- IsTabStop lets the Tab key reach this side, so the arrow keys can scroll it. -->
     <ScrollViewer x:Name="Side" VerticalScrollBarVisibility="Auto" IsTabStop="True"
-                  FocusVisualStyle="{StaticResource FocusOutline}" AutomationProperties.Name="My resume">
+                  FocusVisualStyle="{StaticResource FocusOutline}" AutomationProperties.Name="Editor">
         <StackPanel Margin="24,22,24,24">
-            <Label Content="MY RESUME" Style="{StaticResource PageTitle}"
-                   AutomationProperties.Name="My resume" AutomationProperties.HeadingLevel="Level1" />
+            <Label Content="EDITOR" Style="{StaticResource PageTitle}"
+                   AutomationProperties.Name="Editor" AutomationProperties.HeadingLevel="Level1" />
             <ListBox x:Name="PartMenu" Style="{StaticResource Menu}" Margin="0,12,0,14"
                      SelectedIndex="0" SelectionChanged="PartMenu_SelectionChanged"
                      AutomationProperties.Name="What to change">
