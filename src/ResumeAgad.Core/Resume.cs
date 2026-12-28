@@ -15,6 +15,7 @@ public record Resume
     /// <summary>The name to show on screens, even when the user left it blank.</summary>
     [JsonIgnore] public string Label => string.IsNullOrWhiteSpace(Name) ? "Unnamed resume" : Name.Trim();
 
+    /// <summary>The job posting this resume is for, kept for the user to read. It is never part of the resume's content.</summary>
     public string JobPosting { get; init; } = "";
 
     /// <summary>When the resume was made or its choices last changed, or null if that was before the app kept track.</summary>

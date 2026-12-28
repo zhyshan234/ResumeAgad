@@ -59,6 +59,21 @@ public class ResumePdfTests
         }
     }
 
+    [Fact]
+    public void The_job_posting_is_not_in_the_pdf()
+    {
+        var resume = Data.Resumes[0] with { JobPosting = "Zookeeper wanted\n\nFeed the zebras" };
+        var layout = ResumeLayout.Create(ResumeContent.From(Data, resume));
+
+        using var pdf = Open(layout);
+        using var without = Open(ResumeLayout.Create(ResumeContent.From(Data, resume with { JobPosting = "" })));
+
+        var text = string.Concat(pdf.GetPages().Select(page => page.Text));
+        Assert.Equal(string.Concat(without.GetPages().Select(page => page.Text)), text);
+        Assert.DoesNotContain("zookeeper", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("zebras", text, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [MemberData(nameof(Looks.Rows), MemberType = typeof(Looks))]
     public void Every_line_starts_and_ends_where_the_layout_puts_it(int row)

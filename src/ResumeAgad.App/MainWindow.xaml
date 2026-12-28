@@ -70,18 +70,19 @@
             <local:WelcomeScreen x:Name="Welcome" StartChosen="OpenOwn" ExampleChosen="OpenExample" RestoreChosen="Restore" />
 
             <DockPanel x:Name="Work" SizeChanged="Work_SizeChanged">
-                <!-- Shown only when the window is too narrow for both sides. -->
+                <!-- Shown only when the window is too narrow for both sides. The job posting is only beside the editor. -->
                 <ListBox x:Name="SideMenu" DockPanel.Dock="Top" Style="{StaticResource Menu}" Margin="24,8,24,0"
                          SelectedIndex="0" SelectionChanged="SideMenu_SelectionChanged"
                          AutomationProperties.Name="What to show">
-                    <ListBoxItem Content="Edit" />
-                    <ListBoxItem Content="Preview" />
+                    <ListBoxItem x:Name="EditSideTab" Content="Edit" />
+                    <ListBoxItem x:Name="PostingSideTab" Content="Job posting" />
+                    <ListBoxItem x:Name="PreviewSideTab" Content="Preview" />
                 </ListBox>
 
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition x:Name="EditColumn" />
-                        <ColumnDefinition x:Name="PreviewColumn" />
+                        <ColumnDefinition x:Name="ReadColumn" />
                     </Grid.ColumnDefinitions>
 
                     <Grid x:Name="EditSide">
@@ -89,7 +90,21 @@
                                                  BackUpChosen="BackUp" RestoreChosen="Restore" />
                         <local:ResumeScreen x:Name="Editor" Visibility="Collapsed" />
                     </Grid>
-                    <local:ResumePreview x:Name="Preview" Grid.Column="1" ChooseChosen="OpenEditor" />
+                    <Border x:Name="ReadSide" Grid.Column="1" BorderBrush="{StaticResource LineBrush}" BorderThickness="1,0,0,0">
+                        <DockPanel>
+                            <!-- Shown beside the editor when both sides fit. -->
+                            <ListBox x:Name="ReadMenu" DockPanel.Dock="Top" Style="{StaticResource Menu}" Margin="24,16,24,0"
+                                     SelectedIndex="0" SelectionChanged="ReadMenu_SelectionChanged"
+                                     AutomationProperties.Name="What to show beside the editor">
+                                <ListBoxItem x:Name="PreviewTab" Content="Preview" />
+                                <ListBoxItem x:Name="PostingTab" Content="Job posting" />
+                            </ListBox>
+                            <Grid>
+                                <local:ResumePreview x:Name="Preview" ChooseChosen="OpenEditor" />
+                                <local:JobPostingPanel x:Name="Posting" Visibility="Collapsed" />
+                            </Grid>
+                        </DockPanel>
+                    </Border>
                 </Grid>
             </DockPanel>
 
