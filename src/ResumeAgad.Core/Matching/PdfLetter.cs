@@ -6,16 +6,13 @@ using UglyToad.PdfPig.Graphics.Colors;
 
 namespace ResumeAgad.Core.Matching;
 
-/// <summary>One letter in a PDF. Y is the baseline, measured down from the top of the page.</summary>
-internal partial record PdfLetter(
-    string Text, double X, double Right, double Y, double Size, string Font, bool IsBold, string Color)
+/// <summary>Reads the text and style of one letter in a PDF.</summary>
+internal static partial class PdfLetter
 {
-    public bool IsSpace => string.IsNullOrWhiteSpace(Text);
-
-    public static PdfLetter From(Letter letter, double pageHeight)
+    public static PageLetter From(Letter letter, double pageHeight)
     {
         var font = FontTag().Replace(letter.FontName ?? "", "");
-        return new PdfLetter(
+        return new PageLetter(
             Readable(letter.Value ?? ""),
             letter.StartBaseLine.X,
             letter.EndBaseLine.X,
