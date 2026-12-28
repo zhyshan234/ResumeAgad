@@ -21,6 +21,12 @@
   <ItemGroup>
     <None Include="Fonts\LICENSE.txt" Link="licenses\Barlow fonts\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\ResumeAgad.Core\Fonts\LICENSE.txt" Link="licenses\Liberation fonts\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\ResumeAgad.Core\Licenses\PdfPig.txt" Link="licenses\PdfPig\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Libraries that come without a license file, so the project keeps a copy and lists it above. -->
+  <ItemGroup>
+    <LicenseKeptInProject Include="PdfPig" />
   </ItemGroup>
 
   <!-- Adds the license of every library that ships with the app, including .NET, to the licenses folder. -->
@@ -32,7 +38,7 @@
         <Folder>$(NuGetPackageRoot)$([System.String]::Copy('%(_LibraryFile.NuGetPackageId)').ToLowerInvariant())/%(_LibraryFile.NuGetPackageVersion)</Folder>
       </_Library>
       <_LibraryLicense Include="%(_Library.Folder)/LICENSE*;%(_Library.Folder)/THIRD-PARTY-NOTICES*" Library="%(_Library.Identity)" />
-      <_LibraryWithoutLicense Include="@(_Library)" Exclude="@(_LibraryLicense->'%(Library)')" />
+      <_LibraryWithoutLicense Include="@(_Library)" Exclude="@(_LibraryLicense->'%(Library)');@(LicenseKeptInProject)" />
       <ResolvedFileToPublish Include="@(_LibraryLicense)" RelativePath="licenses/%(_LibraryLicense.Library)/%(Filename).txt" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <Error Condition="'@(_LibraryWithoutLicense)' != ''" Text="No license file was found for @(_LibraryWithoutLicense)." />
