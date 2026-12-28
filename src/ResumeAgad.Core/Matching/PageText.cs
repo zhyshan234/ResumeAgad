@@ -8,10 +8,12 @@ internal partial record PageText(ExampleText Text, ExampleRow Row, int Page, dou
     /// <summary>Compares places from top to bottom, over all pages.</summary>
     public (int Page, double Y, double X) Place => (Page, Text.Y, Text.X);
 
-    public bool HasDate => Date().IsMatch(Text.Text);
+    public bool HasDate => IsDate(Text.Text);
 
     // Two years, as in 2018 - 2022, look like a phone number.
     public bool HasContactDetail => Address().IsMatch(Text.Text) || (PhoneNumber().IsMatch(Text.Text) && !HasDate);
+
+    public static bool IsDate(string text) => Date().IsMatch(text);
 
     public static ImmutableList<PageText> AllIn(Example example) =>
         [.. example.Pages.SelectMany((page, number) => page.Rows.SelectMany(

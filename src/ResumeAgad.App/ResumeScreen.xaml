@@ -176,6 +176,29 @@
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+
+        <!-- Lists for the parts of the look, as many beside each other as fit. -->
+        <Style x:Key="LookChoices" TargetType="ItemsControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <WrapPanel ItemWidth="236" />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate DataType="{x:Type local:LookChoice}">
+                        <StackPanel Margin="0,12,16,0">
+                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Style="{StaticResource SoftText}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Chosen}"
+                                      Style="{StaticResource PickList}" AutomationProperties.Name="{Binding Label}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <!-- IsTabStop lets the Tab key reach this side, so the arrow keys can scroll it. -->
@@ -221,27 +244,20 @@
 
                 <Border Background="{StaticResource CardBrush}" Padding="16,14,16,16">
                     <StackPanel>
-                        <TextBlock Text="Look" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
-                        <ItemsControl x:Name="LookList" Focusable="False">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel ItemWidth="236" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type local:LookChoice}">
-                                    <StackPanel Margin="0,12,16,0">
-                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Style="{StaticResource SoftText}" Margin="0,0,0,4" />
-                                        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Chosen}"
-                                                  Style="{StaticResource PickList}" AutomationProperties.Name="{Binding Label}" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button x:Name="OriginalLookButton" Content="Use the _original look" Click="OriginalLook_Click"
-                                Style="{StaticResource SecondButton}" HorizontalAlignment="Left" Margin="0,18,0,0" />
+                        <TextBlock Text="Page and text" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                        <ItemsControl x:Name="PageLookList" Style="{StaticResource LookChoices}" />
                     </StackPanel>
                 </Border>
+
+                <Border Background="{StaticResource CardBrush}" Padding="16,14,16,16" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Name, titles and jobs" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                        <ItemsControl x:Name="HeadingLookList" Style="{StaticResource LookChoices}" />
+                    </StackPanel>
+                </Border>
+
+                <Button x:Name="OriginalLookButton" Content="Use the _original look" Click="OriginalLook_Click"
+                        Style="{StaticResource SecondButton}" HorizontalAlignment="Left" Margin="0,18,0,0" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

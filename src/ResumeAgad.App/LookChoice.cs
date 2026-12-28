@@ -38,8 +38,8 @@ public class LookChoice(string label, params IReadOnlyList<LookOption> options) 
         }
     }
 
-    /// <summary>Every part of the look that can be changed, in the order the screen shows them.</summary>
-    public static IReadOnlyList<LookChoice> CreateAll() =>
+    /// <summary>The parts of the look that change the whole page, in the order the screen shows them.</summary>
+    public static IReadOnlyList<LookChoice> CreateForPage() =>
     [
         new("Font",
             new("Times style", look => look with { Font = ResumeFont.Serif }),
@@ -59,6 +59,32 @@ public class LookChoice(string label, params IReadOnlyList<LookOption> options) 
             new("Navy", look => look with { HeadingColor = HeadingColor.Navy }),
             new("Maroon", look => look with { HeadingColor = HeadingColor.Maroon }),
             new("Teal", look => look with { HeadingColor = HeadingColor.Teal })),
+        new("Paper size",
+            new("A4", look => look with { PaperSize = PaperSize.A4 }),
+            new("Letter", look => look with { PaperSize = PaperSize.Letter })),
+    ];
+
+    /// <summary>The parts of the look that change the name, section titles and entries, in the order the screen shows them.</summary>
+    public static IReadOnlyList<LookChoice> CreateForHeadings() =>
+    [
+        new("Name and contact details",
+            new("Centered", look => look with { NamePosition = TextPosition.Centered }),
+            new("On the left", look => look with { NamePosition = TextPosition.Left })),
+        new("Name letters",
+            new("CAPITALS", look => look with { NameInCapitals = true }),
+            new("As typed", look => look with { NameInCapitals = false })),
+        new("Section titles",
+            new("On the left", look => look with { TitlePosition = TextPosition.Left }),
+            new("Centered", look => look with { TitlePosition = TextPosition.Centered })),
+        new("Section title letters",
+            new("CAPITALS", look => look with { TitlesInCapitals = true }),
+            new("As typed", look => look with { TitlesInCapitals = false })),
+        new("Line under section titles",
+            new("Yes", look => look with { TitlesHaveLines = true }),
+            new("No", look => look with { TitlesHaveLines = false })),
+        new("First in each job or degree",
+            new("Job title or degree", look => look with { OrganizationFirst = false }),
+            new("Employer or school", look => look with { OrganizationFirst = true })),
     ];
 
     public bool Differs(ResumeLook before, ResumeLook now) => OptionIn(before) != OptionIn(now);

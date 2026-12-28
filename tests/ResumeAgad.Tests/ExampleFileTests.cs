@@ -45,8 +45,8 @@ public sealed class ExampleFileTests : IDisposable
         Assert.Equal(layout.Pages.Count, example.Pages.Count);
         foreach (var (page, examplePage) in layout.Pages.Zip(example.Pages))
         {
-            Assert.Equal(PageLayout.PageWidth, examplePage.Width, 0.5);
-            Assert.Equal(PageLayout.PageHeight, examplePage.Height, 0.5);
+            Assert.Equal(page.Width, examplePage.Width, 0.5);
+            Assert.Equal(page.Height, examplePage.Height, 0.5);
 
             var found = examplePage.Rows.SelectMany(line => line.Texts).ToList();
             foreach (var title in page.Texts.Where(text => page.Rules.Any(rule => IsUnder(rule, text))))

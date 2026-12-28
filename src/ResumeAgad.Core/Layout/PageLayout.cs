@@ -5,16 +5,12 @@ namespace ResumeAgad.Core.Layout;
 /// </summary>
 public record PageLayout(ImmutableList<Page> Pages)
 {
-    // A4
-    public const double PageWidth = 595.28;
-    public const double PageHeight = 841.89;
-
     /// <summary>Whether there is nothing on the pages, because nothing has been entered yet.</summary>
     public bool IsBlank => Pages.All(page => page.Texts.IsEmpty);
 }
 
 /// <summary>One page. The texts are in reading order.</summary>
-public record Page(ImmutableList<PlacedText> Texts, ImmutableList<PlacedRule> Rules);
+public record Page(double Width, double Height, ImmutableList<PlacedText> Texts, ImmutableList<PlacedRule> Rules);
 
 /// <summary>Text on one line, in one style. Y is the baseline, the line the letters sit on.</summary>
 public record PlacedText(string Text, double X, double Y, double Width, TextStyle Style);

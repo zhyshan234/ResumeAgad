@@ -9,11 +9,24 @@ internal static partial class LookFinder
     // Grays and near blacks have parts that are closer than this.
     private const int LeastColor = 35;
 
-    /// <param name="headings">The headings of the main column. The ones beside it can have another color.</param>
-    public static ResumeLook Find(ImmutableList<PageText> texts, ImmutableList<Heading> headings, double textSize)
+    private const int LongestName = 45;
+
+    // The name and contact details take up the top of a page, up to this part of its width.
+    private const double TopArea = 0.55;
+
+    // How far from the middle of the page a centered text can be, as a part of the page's width.
+    private const double CenterDrift = 0.03;
+
+    /// <param name="headings">All headings, which are never the person's name.</param>
+    /// <param name="mainHeadings">The headings of the main column. The ones beside it can have another style.</param>
+    /// <param name="organizationFirst">Whether the employer or school comes first in each entry.</param>
+    public static ResumeLook Find(
+        ImmutableList<PageText> texts, ImmutableList<Heading> headings, ImmutableList<Heading> mainHeadings, double textSize,
+        bool organizationFirst)
     {
         var look = new ResumeLook();
         var margin = MarginOf(texts);
+        var name = NameIn(texts, headings, textSize);
         return look with
         {
             Font = PageText.MostCommon(texts, text => FontOf(text.Font)),
@@ -22,9 +35,38 @@ internal static partial class LookFinder
                 ? Closest<LineSpacing>(option => ResumeLayout.LineSpacingOf(look with { LineSpacing = option }) - spacing)
                 : look.LineSpacing,
             Margins = Closest<Margins>(option => ResumeLayout.MarginOf(look with { Margins = option }) - margin),
-            HeadingColor = headings.CountBy(heading => HeadingColorOf(heading.Style.Color)).MaxBy(count => count.Value).Key,
+            HeadingColor = mainHeadings.CountBy(heading => HeadingColorOf(heading.Style.Color)).MaxBy(count => count.Value).Key,
+            PaperSize = Closest<PaperSize>(option =>
+                ResumeLayout.PageSizeOf(look with { PaperSize = option }).Width - texts[0].PageWidth),
+            NamePosition = name is null ? look.NamePosition : PositionOf(name, margin),
+            NameInCapitals = name is null ? look.NameInCapitals : HeadingStyle.Of(name.Text).IsCapitals,
+            TitlePosition = AreMost(heading => PositionOf(heading.First, margin) == TextPosition.Centered)
+                ? TextPosition.Centered
+                : TextPosition.Left,
+            TitlesInCapitals = AreMost(heading => heading.Style.IsCapitals),
+            TitlesHaveLines = AreMost(heading => heading.Style.HasLine),
+            OrganizationFirst = organizationFirst,
         };
+
+        bool AreMost(Predicate<Heading> matches) => mainHeadings.FindAll(matches).Count * 2 > mainHeadings.Count;
     }
+
+    /// <summary>The person's name, which is the largest text at the top that is not a heading, or null if there is none.</summary>
+    private static PageText? NameIn(ImmutableList<PageText> texts, ImmutableList<Heading> headings, double textSize) =>
+        texts
+            .Where(text => text.Page == texts[0].Page && text.Text.Y < text.PageWidth * TopArea
+                && text.Text.Text.Length < LongestName && text.Text.Text.Count(char.IsLetter) > 2
+                && !text.HasContactDetail && !text.HasDate
+                && !headings.Exists(heading => heading.First == text || heading.Last == text)
+                && (HeadingStyle.Of(text.Text).IsLarger(textSize) || text.Place.CompareTo(headings.Min(heading => heading.First.Place)) < 0))
+            .MaxBy(text => text.Text.Size);
+
+    // A long text can start at the margin and still have its middle near the middle of the page.
+    private static TextPosition PositionOf(PageText text, double margin) =>
+        text.Text.X > margin + text.Text.Size
+        && Math.Abs((text.Text.X + text.Text.Right) / 2 - text.PageWidth / 2) < text.PageWidth * CenterDrift
+            ? TextPosition.Centered
+            : TextPosition.Left;
 
     private static T Closest<T>(Func<T, double> distanceOf) where T : struct, Enum =>
         Enum.GetValues<T>().MinBy(option => Math.Abs(distanceOf(option)));

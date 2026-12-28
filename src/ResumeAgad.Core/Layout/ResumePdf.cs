@@ -28,7 +28,7 @@ public static class ResumePdf
         {
             foreach (var page in layout.Pages)
             {
-                var canvas = document.BeginPage((float)PageLayout.PageWidth, (float)PageLayout.PageHeight);
+                var canvas = document.BeginPage((float)page.Width, (float)page.Height);
                 PageDrawer.Draw(page, canvas);
                 AddLinks(page, canvas);
                 document.EndPage();

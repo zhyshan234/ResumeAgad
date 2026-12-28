@@ -297,6 +297,57 @@ public sealed class DataStoreTests : IDisposable
     }
 
     [Fact]
+    public void Information_saved_by_0_4_opens_with_the_look_it_had()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(_store.FilePath, """
+            {
+              "Version": 4,
+              "Profile": { "Name": "Alex Sample", "Headline": "", "Location": "", "Phone": "", "Email": "", "Links": [] },
+              "Sections": [],
+              "Resumes": [
+                {
+                  "Id": "first", "Name": "Content writer", "JobPosting": "Writer wanted", "ChangedAt": "2026-12-28T10:00:00+08:00",
+                  "HiddenIds": [], "SectionOrder": [], "ItemOrder": {}, "Headline": null, "SectionTitles": {}, "Wording": {},
+                  "Look": { "Font": "Sans", "TextSize": 11, "LineSpacing": "Tight", "Margins": "Narrow", "HeadingColor": "Navy" }
+                }
+              ],
+              "LastUsedResumeId": "first"
+            }
+            """);
+
+        var data = Assert.IsType<LoadResult.Loaded>(_store.Load()).Data;
+
+        Assert.Equal(("Content writer", "Writer wanted"), (data.LastUsedResume.Name, data.LastUsedResume.JobPosting));
+        Assert.Equal(
+            new ResumeLook
+            {
+                Font = ResumeFont.Sans,
+                TextSize = 11,
+                LineSpacing = LineSpacing.Tight,
+                Margins = Margins.Narrow,
+                HeadingColor = HeadingColor.Navy,
+                PaperSize = PaperSize.A4,
+                NamePosition = TextPosition.Centered,
+                NameInCapitals = true,
+                TitlePosition = TextPosition.Left,
+                TitlesInCapitals = true,
+                TitlesHaveLines = true,
+                OrganizationFirst = false,
+            },
+            data.LastUsedResume.Look);
+    }
+
+    [Fact]
+    public void Every_look_is_the_same_after_saving()
+    {
+        var resumes = Looks.All.Select((look, row) => new Resume { Id = $"{row}", Look = look });
+        _store.Save(new SavedData { Resumes = [.. resumes] });
+
+        Assert.Equal(Looks.All, Assert.IsType<LoadResult.Loaded>(_store.Load()).Data.Resumes.Select(resume => resume.Look));
+    }
+
+    [Fact]
     public void The_file_says_which_version_saved_it()
     {
         _store.Save(new SavedData { Version = 0 });
