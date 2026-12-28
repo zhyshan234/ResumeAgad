@@ -140,14 +140,21 @@ public partial class MainWindow : Window
         ShowOpenedResume();
     }
 
-    private void MakeResume()
+    private void MakeResume(string? copyOf)
     {
-        var dialog = new NewResumeDialog { Owner = this };
+        var dialog = new NewResumeDialog(_session.Data.Resumes, copyOf) { Owner = this };
         if (dialog.ShowDialog() != true)
             return;
 
-        _session.AddResume(dialog.ResumeName);
+        _session.AddResume(dialog.ResumeName, dialog.CopyOf);
         ShowOpenedResume();
+    }
+
+    private void DeleteResume(string id)
+    {
+        var name = _session.Data.FindResume(id)!.Label;
+        _session.DeleteResume(id);
+        Resumes.ShowDeleted(name);
     }
 
     private void ShowOpenedResume()
@@ -220,9 +227,11 @@ public partial class MainWindow : Window
         RedoButton.IsEnabled = _session.CanRedo;
     }
 
-    private void Undo_Click(object sender, RoutedEventArgs e) => Step(_session.Undo, UndoButton, RedoButton);
+    private void Undo_Click(object sender, RoutedEventArgs e) => Undo();
 
     private void Redo_Click(object sender, RoutedEventArgs e) => Step(_session.Redo, RedoButton, UndoButton);
+
+    private void Undo() => Step(_session.Undo, UndoButton, RedoButton);
 
     private void Step(Action undoOrRedo, Button button, Button otherButton)
     {

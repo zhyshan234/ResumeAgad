@@ -4,7 +4,7 @@ using ResumeAgad.Core.Layout;
 namespace ResumeAgad.App;
 
 /// <summary>What the list shows about one resume.</summary>
-public record ResumeCard(string Id, string Name, string PageCount, string LastChanged, Page FirstPage)
+public record ResumeCard(string Id, string Name, string PageCount, string LastChanged, Page FirstPage, bool CanDelete)
 {
     public static ResumeCard From(SavedData data, Resume resume)
     {
@@ -21,6 +21,7 @@ public record ResumeCard(string Id, string Name, string PageCount, string LastCh
             resume.ChangedAt is { } time
                 ? $"Changed {time.LocalDateTime:MMM d, yyyy, h:mm tt}"
                 : "Changed in an earlier version of the app",
-            layout.Pages[0]);
+            layout.Pages[0],
+            CanDelete: data.Resumes.Count > 1);
     }
 }
