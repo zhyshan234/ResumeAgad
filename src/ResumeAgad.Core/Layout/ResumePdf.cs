@@ -5,6 +5,17 @@ namespace ResumeAgad.Core.Layout;
 /// <summary>Turns a laid-out resume into a PDF that looks the same as the preview.</summary>
 public static class ResumePdf
 {
+    // Windows allows 255 characters in a file name, but the folder's path often has to fit in 260 with it.
+    private const int LongestFileName = 120;
+
+    // Windows keeps these names for devices, even with an extension after them.
+    private static readonly HashSet<string> DeviceNames = new(
+        [
+            "CON", "PRN", "AUX", "NUL",
+            .. "0123456789¹²³".SelectMany(number => new[] { $"COM{number}", $"LPT{number}" }),
+        ],
+        StringComparer.OrdinalIgnoreCase);
+
     /// <param name="title">The title PDF readers show, often in place of the file name.</param>
     public static byte[] Create(PageLayout layout, string title)
     {
@@ -33,8 +44,22 @@ public static class ResumePdf
     public static string SuggestFileName(string personName, string resumeName)
     {
         var parts = new[] { personName, resumeName }.Select(WithoutForbiddenCharacters).Where(part => part != "");
-        var name = string.Join(" - ", parts);
-        return name == "" ? "Resume" : name;
+        var name = Shorten(string.Join(" - ", parts));
+        if (name == "")
+            return "Resume";
+
+        // Only the part before the first period counts, so "CON.v2" is not allowed either.
+        return DeviceNames.Contains(name.Split('.')[0].Trim()) ? $"Resume - {name}" : name;
+    }
+
+    private static string Shorten(string name)
+    {
+        if (name.Length <= LongestFileName)
+            return name;
+
+        // Some characters, such as emoji, take two places and must not be cut in half.
+        var length = char.IsHighSurrogate(name[LongestFileName - 1]) ? LongestFileName - 1 : LongestFileName;
+        return name[..length].TrimEnd('.', ' ', '-');
     }
 
     // Makes the area around each link's text clickable.

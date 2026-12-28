@@ -371,6 +371,65 @@ public sealed class EditSessionTests : IDisposable
     }
 
     [Fact]
+    public void A_new_resume_can_be_named_when_it_is_made()
+    {
+        _session.AddResume(" Marketing officer, Example Bank ");
+        Assert.True(_session.TrySave());
+
+        Assert.Equal("Marketing officer, Example Bank", Loaded().LastUsedResume.Name);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void A_new_resume_left_without_a_name_gets_a_numbered_one(string name)
+    {
+        _session.AddResume(name);
+
+        Assert.Equal("Resume 3", _session.Data.LastUsedResume.Name);
+    }
+
+    [Fact]
+    public void Renaming_a_resume_is_saved_and_changes_nothing_else()
+    {
+        var before = SampleData.Create();
+
+        TypeResumeName("r2", "Editor");
+        Assert.True(_session.TrySave());
+
+        var saved = Loaded();
+        Assert.Equivalent(before.Resumes[0], saved.Resumes[0], strict: true);
+        Assert.Equivalent(before.Resumes[1] with { Name = "Editor", ChangedAt = Now }, saved.Resumes[1], strict: true);
+        Assert.Equivalent(before.Sections, saved.Sections, strict: true);
+    }
+
+    [Fact]
+    public void Typing_a_resume_name_is_undone_and_redone_in_one_step()
+    {
+        TypeResumeName("r2", "E", "Ed", "Editor");
+
+        _session.Undo();
+        Assert.Equal("Content writer", _session.Data.Resumes[1].Name);
+        Assert.False(_session.CanUndo);
+
+        _session.Redo();
+        Assert.Equal("Editor", _session.Data.Resumes[1].Name);
+    }
+
+    [Theory]
+    [InlineData("", "Unnamed resume")]
+    [InlineData("  ", "Unnamed resume")]
+    [InlineData(" Content writer ", "Content writer")]
+    public void Every_resume_has_a_label_even_without_a_name(string name, string label)
+    {
+        TypeResumeName("r1", name);
+        Assert.True(_session.TrySave());
+
+        Assert.Equal(label, _session.Data.Resumes[0].Label);
+        Assert.Equal(label, Loaded().Resumes[0].Label);
+    }
+
+    [Fact]
     public void Adding_a_resume_is_undone_and_redone_in_one_step()
     {
         var before = _session.Data;
@@ -493,6 +552,12 @@ public sealed class EditSessionTests : IDisposable
     {
         foreach (var text in texts)
             _session.ChangeProfile(profile => profile with { Name = text }, typingIn: "name");
+    }
+
+    private void TypeResumeName(string id, params string[] texts)
+    {
+        foreach (var text in texts)
+            _session.ChangeResume(id, resume => resume with { Name = text }, typingIn: $"{id} name");
     }
 
     private void TypeHeadline(params string[] texts)

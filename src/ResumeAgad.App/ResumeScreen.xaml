@@ -184,7 +184,10 @@
         <StackPanel Margin="24,22,24,24">
             <Label Content="EDITOR" Style="{StaticResource PageTitle}"
                    AutomationProperties.Name="Editor" AutomationProperties.HeadingLevel="Level1" />
-            <ListBox x:Name="PartMenu" Style="{StaticResource Menu}" Margin="0,12,0,14"
+            <ContentControl x:Name="NameBox" Focusable="False" />
+            <TextBlock Text="This is not on the resume itself. Save as PDF suggests it in the file name."
+                       Style="{StaticResource SoftText}" Margin="0,4,0,0" />
+            <ListBox x:Name="PartMenu" Style="{StaticResource Menu}" Margin="0,16,0,14"
                      SelectedIndex="0" SelectionChanged="PartMenu_SelectionChanged"
                      AutomationProperties.Name="What to change">
                 <ListBoxItem x:Name="ContentTab" Content="Content" />

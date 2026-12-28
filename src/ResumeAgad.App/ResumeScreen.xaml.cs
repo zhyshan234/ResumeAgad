@@ -13,11 +13,15 @@ public partial class ResumeScreen : UserControl
     // About as tall as the top of a choice. Scrolling to an open one in full could move its top out of view.
     private const double HeaderHeight = 60;
 
+    private static readonly SavedText<Resume> NameText =
+        new("Name of this resume", resume => resume.Name, (resume, text) => resume with { Name = text }) { IsOnResume = false };
+
     private readonly ChoiceList _top;
     private readonly ChoiceList _sections;
     private readonly IReadOnlyList<LookChoice> _look = LookChoice.CreateAll();
     private EditSession? _session;
     private string _resumeId = "";
+    private TextField? _name;
 
     public ResumeScreen()
     {
@@ -42,6 +46,7 @@ public partial class ResumeScreen : UserControl
     private void StartWith(Resume resume)
     {
         _resumeId = resume.Id;
+        NameBox.Content = _name = NameText.FieldFor(resume.Id, resume, Change);
         _top.Clear();
         _sections.Clear();
         ContentTab.IsSelected = true;
@@ -54,6 +59,7 @@ public partial class ResumeScreen : UserControl
         if (resume.Id != _resumeId)
             StartWith(resume);
 
+        _name?.Show(resume.Name);
         var all = ResumeContent.WithHidden(data, resume.WithSavedWording());
         _top.Show(Choosable.From(all.Profile, resume), resume);
         _sections.Show([.. all.Sections.Select(section => Choosable.From(section, resume))], resume);
@@ -66,9 +72,15 @@ public partial class ResumeScreen : UserControl
         OriginalLookButton.Visibility = resume.Look == new ResumeLook() ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Scrolls to what undo or redo showed, hid, moved, reworded or gave another look.</summary>
+    /// <summary>Scrolls to what undo or redo renamed, showed, hid, moved, reworded or gave another look.</summary>
     public void Reveal(SavedData data, Resume before, Resume now)
     {
+        if (before.Name != now.Name)
+        {
+            NameBox.BringIntoView();
+            return;
+        }
+
         var partMenuHadFocus = PartMenu.IsKeyboardFocusWithin;
         var lookChanged = before.Look != now.Look;
         (lookChanged ? LookTab : ContentTab).IsSelected = true;
