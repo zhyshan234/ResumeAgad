@@ -16,15 +16,16 @@ internal record Row(double Height)
 /// <summary>Stacks rows down the page and starts a new page when one is full.</summary>
 internal static class PageBreaker
 {
-    public static PageLayout Break(IReadOnlyList<Row> rows, double margin)
+    public static PageLayout Break(IReadOnlyList<Row> rows, double pageWidth, double pageHeight, double margin)
     {
-        var bottom = PageLayout.PageHeight - margin;
-        var pages = new List<Page> { new([], []) };
+        var blank = new Page(pageWidth, pageHeight, [], []);
+        var bottom = pageHeight - margin;
+        var pages = new List<Page> { blank };
         var y = margin;
 
         void StartPage()
         {
-            pages.Add(new Page([], []));
+            pages.Add(blank);
             y = margin;
         }
 
@@ -37,9 +38,11 @@ internal static class PageBreaker
                 StartPage();
 
             var top = PageIsEmpty() ? y : y + row.SpaceBefore;
-            pages[^1] = new Page(
-                pages[^1].Texts.AddRange(row.Texts.Select(text => text with { Y = text.Y + top })),
-                pages[^1].Rules.AddRange(row.Rules.Select(rule => rule with { Y = rule.Y + top })));
+            pages[^1] = pages[^1] with
+            {
+                Texts = pages[^1].Texts.AddRange(row.Texts.Select(text => text with { Y = text.Y + top })),
+                Rules = pages[^1].Rules.AddRange(row.Rules.Select(rule => rule with { Y = rule.Y + top })),
+            };
             y = top + row.Height;
         }
 

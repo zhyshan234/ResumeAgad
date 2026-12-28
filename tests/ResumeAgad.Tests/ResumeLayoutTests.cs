@@ -5,10 +5,10 @@ namespace ResumeAgad.Tests;
 
 public class ResumeLayoutTests
 {
-    // The margins of the original look.
+    // The margins and A4 page of the original look.
     private const double Left = 42;
-    private const double Right = PageLayout.PageWidth - Left;
-    private const double Bottom = PageLayout.PageHeight - Left;
+    private const double PageWidth = 595.28;
+    private const double Right = PageWidth - Left;
 
     private const string LongText =
         "Planned and ran email campaigns for the online store, then compared the results each week with the sales team to choose what to test next.";
@@ -50,12 +50,12 @@ public class ResumeLayoutTests
 
     private static void AssertInsideMargins(PageLayout layout, double margin = Left)
     {
-        Assert.All(TextsOn(layout), text =>
+        Assert.All(layout.Pages, page => Assert.All(page.Texts, text =>
         {
-            Assert.InRange(text.X, margin - 0.01, PageLayout.PageWidth - margin);
-            Assert.InRange(text.X + text.Width, margin, PageLayout.PageWidth - margin + 0.01);
-            Assert.InRange(text.Y, margin, PageLayout.PageHeight - margin);
-        });
+            Assert.InRange(text.X, margin - 0.01, page.Width - margin);
+            Assert.InRange(text.X + text.Width, margin, page.Width - margin + 0.01);
+            Assert.InRange(text.Y, margin, page.Height - margin);
+        }));
     }
 
     private static PageLayout LayOut(ResumeLook look, params Section[] sections) =>
@@ -112,7 +112,7 @@ public class ResumeLayoutTests
         var name = Find(layout, "ALEX SAMPLE");
         var dates = Find(layout, "Mar 2024 – Present");
 
-        Assert.Equal(PageLayout.PageWidth / 2, name.X + name.Width / 2, precision: 2);
+        Assert.Equal(PageWidth / 2, name.X + name.Width / 2, precision: 2);
         Assert.Equal(Right, dates.X + dates.Width, precision: 2);
         Assert.Equal(Find(layout, "Digital Marketing Associate").Y, dates.Y);
     }
@@ -350,6 +350,96 @@ public class ResumeLayoutTests
     }
 
     [Fact]
+    public void Paper_size_changes_the_page_and_where_the_right_side_ends()
+    {
+        var page = LayOut(Data.Resumes[0] with { Look = new() { PaperSize = PaperSize.Letter } }).Pages[0];
+        var dates = page.Texts.Single(text => text.Text == "Mar 2024 – Present");
+
+        Assert.Equal((612, 792), (page.Width, page.Height));
+        Assert.Equal(612 - Left, dates.X + dates.Width, precision: 2);
+        Assert.Equal(612 / 2, page.Texts[0].X + page.Texts[0].Width / 2, precision: 2);
+        Assert.All(page.Rules, rule => Assert.Equal(612 - 2 * Left, rule.Width));
+    }
+
+    [Fact]
+    public void Name_headline_and_contact_details_can_be_on_the_left()
+    {
+        var profile = Data.Profile with { Location = new string('a', 80) };
+        var layout = ResumeLayout.Create(new ResumeContent(profile, []) { Look = new() { NamePosition = TextPosition.Left } });
+
+        // The contact details take two lines here, and neither has a loose dot.
+        var lines = TextsOn(layout).GroupBy(text => text.Y).ToList();
+        Assert.Equal(4, lines.Count);
+        Assert.All(lines, line => Assert.Equal(Left, line.First().X));
+        Assert.All(LinesOf(layout), line => Assert.Equal(line.Trim(' ', '•'), line));
+    }
+
+    [Fact]
+    public void Section_titles_can_be_centered_with_their_line_across_the_page()
+    {
+        var layout = LayOut(new ResumeLook { TitlePosition = TextPosition.Centered }, Paragraph(LongText));
+        var title = Find(layout, "ABOUT");
+
+        Assert.Equal(PageWidth / 2, title.X + title.Width / 2, precision: 2);
+        Assert.Equal((Left, Right - Left), (layout.Pages[0].Rules[0].X, layout.Pages[0].Rules[0].Width));
+        Assert.Equal(Left, TextsOn(layout).Last().X);
+    }
+
+    [Theory]
+    [InlineData(true, true, "ALEX SAMPLE", "ABOUT")]
+    [InlineData(false, true, "Alex Sample", "ABOUT")]
+    [InlineData(true, false, "ALEX SAMPLE", "About")]
+    public void Name_and_section_titles_can_be_as_typed(bool name, bool titles, string expectedName, string expectedTitle)
+    {
+        var layout = LayOut(new ResumeLook { NameInCapitals = name, TitlesInCapitals = titles }, Paragraph("Text"));
+
+        Assert.Equal([expectedName, expectedTitle, "Text"], LinesOf(layout));
+    }
+
+    [Fact]
+    public void Section_titles_without_a_line_take_less_space()
+    {
+        var layout = LayOut(new ResumeLook { TitlesHaveLines = false }, Paragraph("Text"));
+
+        Assert.All(layout.Pages, page => Assert.Empty(page.Rules));
+        Assert.True(Find(layout, "Text").Y < Find(LayOut(Paragraph("Text")), "Text").Y);
+    }
+
+    [Theory]
+    [InlineData("2024", "Manila", "Example Co. Manila", "Designer 2024")]
+    [InlineData("2024", "", "Example Co. 2024", "Designer")]
+    [InlineData("", "Manila", "Example Co. Manila", "Designer")]
+    [InlineData("", "", "Example Co.", "Designer")]
+    public void The_employer_can_come_first_with_its_location(string dates, string location, string first, string second)
+    {
+        var job = Job("Designer") with { Dates = dates, Location = location };
+        var layout = LayOut(new ResumeLook { OrganizationFirst = true }, Jobs(job));
+
+        Assert.Equal([first, second], LinesOf(layout)[2..]);
+        Assert.Equal((FontFace.Bold, FontFace.Italic), (Find(layout, "Example Co.").Style.Face, Find(layout, "Designer").Style.Face));
+    }
+
+    [Theory]
+    [InlineData(SectionKind.Experience, "Example Co.")]
+    [InlineData(SectionKind.Education, "Example Co.")]
+    [InlineData(SectionKind.Custom, "Example Co.")]
+    [InlineData(SectionKind.Certificates, "First aid")]
+    public void Certificates_keep_their_name_first(SectionKind kind, string expected)
+    {
+        var section = Jobs(Job("First aid")) with { Kind = kind };
+
+        Assert.Equal(expected, TextsOn(LayOut(new ResumeLook { OrganizationFirst = true }, section)).ElementAt(2).Text);
+    }
+
+    [Fact]
+    public void An_entry_without_an_employer_keeps_its_title_first()
+    {
+        var job = Job("Designer") with { Organization = " ", Location = "Manila" };
+
+        Assert.Equal(["Designer 2024", "Manila"], LinesOf(LayOut(new ResumeLook { OrganizationFirst = true }, Jobs(job)))[2..]);
+    }
+
+    [Fact]
     public void Heading_color_is_used_for_section_titles_their_lines_and_links_only()
     {
         var resume = Data.Resumes[0];
@@ -397,11 +487,13 @@ public class ResumeLayoutTests
 
         // Nothing is lost or put in another order.
         Assert.Equal(
-            string.Concat(Enumerable.Range(1, 40).Select(n => $"Job {n}2024Example Co.•{n} {LongText}")).Replace(" ", ""),
-            string.Concat(TextsOn(layout).Skip(2).Select(text => text.Text)).Replace(" ", "").Replace("ABOUT" + word, ""));
+            string.Concat(Enumerable.Range(1, 40).Select(n =>
+                (look.OrganizationFirst ? $"Example Co.2024Job {n}" : $"Job {n}2024Example Co.") + $"•{n} {LongText}")).Replace(" ", ""),
+            string.Concat(TextsOn(layout).Skip(2).Select(text => text.Text)).Replace(" ", "")
+                .Replace((look.TitlesInCapitals ? "ABOUT" : "About") + word, ""));
 
         // A line breaks only when the next word does not fit.
-        var right = PageLayout.PageWidth - margin;
+        var right = layout.Pages[0].Width - margin;
         var lines = TextsOn(layout).Where(text => text.X > margin + 5 && text.X < margin + 20).ToList();
         Assert.All(lines.Zip(lines.Skip(1)).Where(pair => !pair.First.Text.EndsWith("next.")), pair =>
         {

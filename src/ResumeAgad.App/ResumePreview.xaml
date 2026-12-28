@@ -18,7 +18,7 @@
             <ItemsControl x:Name="PageList" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <!-- 796 is the width of A4 at actual size, plus the border. -->
+                        <!-- 796 is the width of A4 at actual size, plus the border. Letter pages get the same width. -->
                         <Border MaxWidth="796" Margin="0,0,0,24"
                                 BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                             <local:PagePreview Page="{Binding}" />

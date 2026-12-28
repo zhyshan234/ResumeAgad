@@ -9,7 +9,8 @@ public record SavedData
     // Version 2 added Section.IsOn. Files from version 1 need no converting, because sections start turned on.
     // Version 3 added Resume.Look. Files from version 2 need no converting, because resumes start with the original look.
     // Version 4 added Resume.ChangedAt and LastUsedResumeId. Files from version 3 need no converting, because both can be unknown.
-    public const int CurrentVersion = 4;
+    // Version 5 added more choices to ResumeLook. Files from version 4 need no converting, because each one starts as it looked before.
+    public const int CurrentVersion = 5;
 
     public int Version { get; init; } = CurrentVersion;
 

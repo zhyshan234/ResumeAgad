@@ -36,9 +36,19 @@ public static class LayoutFinder
         var inMainColumn = headings.RemoveAll(heading => columns.IsSide(heading.First));
         return new LayoutResult.Found(new ExampleLayout(
             sections,
-            LookFinder.Find(texts, inMainColumn, textSize),
+            LookFinder.Find(texts, headings, inMainColumn, textSize, HasOrganizationFirst()),
             textSize,
             columns.AreTwo || HasSideWithoutHeadings(texts, known)));
+
+        // A school can come first even where the job title does, so it only counts when there are no jobs.
+        bool HasOrganizationFirst()
+        {
+            var jobs = headings.FindAll(heading => heading.Topic == ExampleTopic.Experience);
+            var entries = jobs.IsEmpty ? headings.FindAll(heading => heading.Topic == ExampleTopic.Education) : jobs;
+            return entries
+                .Select(heading => EntryOrder.IsOrganizationFirst(columns.TextsUnder(heading, headings)))
+                .FirstOrDefault(isFirst => isFirst is not null) ?? false;
+        }
     }
 
     private static LayoutResult.NotFound NoHeadings() => new(

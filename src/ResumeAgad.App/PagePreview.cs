@@ -11,7 +11,7 @@ public class PagePreview : FrameworkElement
 {
     public static readonly DependencyProperty PageProperty = DependencyProperty.Register(
         nameof(Page), typeof(Page), typeof(PagePreview),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
 
     public Page? Page
     {
@@ -21,8 +21,11 @@ public class PagePreview : FrameworkElement
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var width = double.IsInfinity(availableSize.Width) ? PageLayout.PageWidth : availableSize.Width;
-        return new Size(width, width * PageLayout.PageHeight / PageLayout.PageWidth);
+        if (Page is null)
+            return default;
+
+        var width = double.IsInfinity(availableSize.Width) ? Page.Width : availableSize.Width;
+        return new Size(width, width * Page.Height / Page.Width);
     }
 
     protected override void OnRender(DrawingContext drawingContext)
@@ -43,7 +46,7 @@ public class PagePreview : FrameworkElement
         using (var surface = SKSurface.Create(info, image.BackBuffer, image.BackBufferStride))
         {
             surface.Canvas.Clear(SKColors.White);
-            surface.Canvas.Scale((float)(pixelWidth / PageLayout.PageWidth));
+            surface.Canvas.Scale((float)(pixelWidth / Page.Width));
             PageDrawer.Draw(Page, surface.Canvas);
         }
 

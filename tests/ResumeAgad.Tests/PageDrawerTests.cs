@@ -14,7 +14,7 @@ public class PageDrawerTests
     private static SKBitmap Draw(Page page, float scale = 1)
     {
         var bitmap = new SKBitmap(
-            (int)Math.Ceiling(PageLayout.PageWidth * scale), (int)Math.Ceiling(PageLayout.PageHeight * scale));
+            (int)Math.Ceiling(page.Width * scale), (int)Math.Ceiling(page.Height * scale));
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(White);
         canvas.Scale(scale);
@@ -22,7 +22,7 @@ public class PageDrawerTests
         return bitmap;
     }
 
-    private static Page PageWith(PlacedText text) => new([text], []);
+    private static Page PageWith(PlacedText text) => new(300, 400, [text], []);
 
     private static PlacedText Text(string text, string color = Black)
     {
@@ -87,7 +87,7 @@ public class PageDrawerTests
     [Fact]
     public void Rules_are_drawn_at_their_position()
     {
-        var page = new Page([], [new PlacedRule(50, 100, 200, 2, Black)]);
+        var page = new Page(300, 400, [], [new PlacedRule(50, 100, 200, 2, Black)]);
 
         using var bitmap = Draw(page);
 
@@ -105,12 +105,13 @@ public class PageDrawerTests
         var margin = ResumeLayout.MarginOf(look);
         var layout = ResumeLayout.Create(ResumeContent.From(data, data.Resumes[0] with { Look = look }));
 
-        using var bitmap = Draw(layout.Pages[0]);
+        var page = layout.Pages[0];
+        using var bitmap = Draw(page);
         var ink = InkBox(bitmap);
 
-        Assert.InRange(ink.Left, margin - 1, PageLayout.PageWidth / 2);
-        Assert.InRange(ink.Right, PageLayout.PageWidth / 2, PageLayout.PageWidth - margin + 1);
-        Assert.InRange(ink.Top, margin - 1, PageLayout.PageHeight / 2);
-        Assert.InRange(ink.Bottom, 0, PageLayout.PageHeight - margin + 1);
+        Assert.InRange(ink.Left, margin - 1, page.Width / 2);
+        Assert.InRange(ink.Right, page.Width / 2, page.Width - margin + 1);
+        Assert.InRange(ink.Top, margin - 1, page.Height / 2);
+        Assert.InRange(ink.Bottom, 0, page.Height - margin + 1);
     }
 }

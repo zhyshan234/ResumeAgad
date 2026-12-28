@@ -85,6 +85,8 @@ public class ResumePdfTests
         Assert.Equal(layout.Pages.Count, pdf.NumberOfPages);
         foreach (var (page, pdfPage) in layout.Pages.Zip(pdf.GetPages()))
         {
+            Assert.Equal(page.Width, pdfPage.Width, 0.5);
+            Assert.Equal(page.Height, pdfPage.Height, 0.5);
             var letters = new Queue<Letter>(LettersOn(pdfPage));
             foreach (var text in page.Texts)
             {
@@ -105,6 +107,27 @@ public class ResumePdfTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Looks.Rows), MemberType = typeof(Looks))]
+    public void The_preview_and_the_pdf_have_lines_in_the_same_places(int row)
+    {
+        var layout = ResumeLayout.Create(LongSample with { Look = Looks.All[row] });
+
+        using var pdf = Open(layout);
+
+        foreach (var (page, pdfPage) in layout.Pages.Zip(pdf.GetPages()))
+        {
+            var lines = pdfPage.Paths.Select(path => path.GetBoundingRectangle()!.Value).ToList();
+            Assert.Equal(page.Rules.Count, lines.Count);
+            Assert.All(page.Rules.Zip(lines), pair =>
+            {
+                Assert.Equal(pair.First.X, pair.Second.Left, 0.1);
+                Assert.Equal(pair.First.X + pair.First.Width, pair.Second.Right, 0.1);
+                Assert.Equal(pdfPage.Height - pair.First.Y, pair.Second.Top, 0.1);
+            });
+        }
+    }
+
     [Fact]
     public void Peso_signs_and_accented_letters_can_be_read_back()
     {
@@ -117,14 +140,19 @@ public class ResumePdfTests
         Assert.Equal(WithoutSpaces("NIÑA SAMPLE" + "ABOUT" + text), WithoutSpaces(pdf.GetPage(1).Text));
     }
 
-    // The page size is rounded to whole points, less than 0.2 mm from exact A4.
-    [Fact]
-    public void Pages_are_A4()
+    // The page size is rounded to whole points, less than 0.2 mm from the exact size.
+    [Theory]
+    [InlineData(PaperSize.A4, 210, 297)]
+    [InlineData(PaperSize.Letter, 215.9, 279.4)]
+    public void Pages_have_the_chosen_paper_size(PaperSize size, double millimetersWide, double millimetersHigh)
     {
-        using var pdf = Open(ResumeLayout.Create(Sample));
+        using var pdf = Open(ResumeLayout.Create(LongSample with { Look = new() { PaperSize = size } }));
 
-        Assert.Equal(PageLayout.PageWidth, pdf.GetPage(1).Width, 0.5);
-        Assert.Equal(PageLayout.PageHeight, pdf.GetPage(1).Height, 0.5);
+        Assert.All(pdf.GetPages(), page =>
+        {
+            Assert.Equal(millimetersWide, page.Width / 72 * 25.4, 0.2);
+            Assert.Equal(millimetersHigh, page.Height / 72 * 25.4, 0.2);
+        });
     }
 
     [Fact]

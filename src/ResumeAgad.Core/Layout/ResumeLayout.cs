@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace ResumeAgad.Core.Layout;
 
-/// <summary>Lays out a resume on A4 pages, following the built-in template and the look chosen for it.</summary>
+/// <summary>Lays out a resume on pages, following the built-in template and the look chosen for it.</summary>
 public partial class ResumeLayout
 {
     private const double PointIndent = 14;
@@ -13,6 +13,9 @@ public partial class ResumeLayout
     private const string Ink = "#111827";
     private const string Bullet = "•";
 
+    private readonly ResumeLook _look;
+    private readonly double _pageWidth;
+    private readonly double _pageHeight;
     private readonly double _margin;
     private readonly double _contentWidth;
     private readonly double _textSize;
@@ -29,8 +32,10 @@ public partial class ResumeLayout
 
     private ResumeLayout(ResumeLook look)
     {
+        _look = look;
+        (_pageWidth, _pageHeight) = PageSizeOf(look);
         _margin = MarginOf(look);
-        _contentWidth = PageLayout.PageWidth - 2 * _margin;
+        _contentWidth = _pageWidth - 2 * _margin;
         _textSize = look.TextSize;
         _lineSpacing = LineSpacingOf(look);
         _headingColor = HeadingColorOf(look);
@@ -45,6 +50,13 @@ public partial class ResumeLayout
     }
 
     public static PageLayout Create(ResumeContent content) => new ResumeLayout(content.Look).LayOut(content);
+
+    /// <summary>The width and height of the page, in points.</summary>
+    public static (double Width, double Height) PageSizeOf(ResumeLook look) => look.PaperSize switch
+    {
+        PaperSize.Letter => (612, 792),
+        _ => (595.28, 841.89),
+    };
 
     /// <summary>The space on each side of the page, in points.</summary>
     public static double MarginOf(ResumeLook look) => look.Margins switch
@@ -72,12 +84,12 @@ public partial class ResumeLayout
     };
 
     private PageLayout LayOut(ResumeContent content) =>
-        PageBreaker.Break([.. HeaderRows(content.Profile), .. content.Sections.SelectMany(SectionRows)], _margin);
+        PageBreaker.Break([.. HeaderRows(content.Profile), .. content.Sections.SelectMany(SectionRows)], _pageWidth, _pageHeight, _margin);
 
     private IEnumerable<Row> HeaderRows(Profile profile) =>
     [
-        .. Centered([new TextRun(profile.Name.ToUpperInvariant(), _nameStyle)]),
-        .. Centered([new TextRun(profile.Headline, _headlineStyle)]),
+        .. Paragraph([new TextRun(Capitals(profile.Name, _look.NameInCapitals), _nameStyle)], position: _look.NamePosition),
+        .. Paragraph([new TextRun(profile.Headline, _headlineStyle)], position: _look.NamePosition),
         .. ContactRows(profile),
     ];
 
@@ -97,7 +109,8 @@ public partial class ResumeLayout
             .SelectMany(contact => new[] { separator, contact })
             .Skip(1);
 
-        return SpaceAbove(1, Centered(runs));
+        var lines = LineBreaker.Break(runs, _contentWidth).Select(WithoutLooseSeparators).Where(line => line.Count > 0);
+        return SpaceAbove(1, [.. lines.Select(line => TextRow(line, StartOf(line, _look.NamePosition), _lineSpacing))]);
     }
 
     private IEnumerable<Row> SectionRows(Section section)
@@ -109,7 +122,7 @@ public partial class ResumeLayout
                 SectionKind.Text => Paragraph([new TextRun(section.Text, _plain)]),
                 SectionKind.Skills => section.Entries.SelectMany(SkillRows),
                 _ => section.Entries.SelectMany((entry, index) =>
-                    SpaceAbove(index == 0 ? 0 : _textSize * 0.45, EntryRows(entry))),
+                    SpaceAbove(index == 0 ? 0 : _textSize * 0.45, EntryRows(entry, section.Kind))),
             },
         ];
 
@@ -120,18 +133,23 @@ public partial class ResumeLayout
     private IEnumerable<Row> SectionTitleRows(string title)
     {
         var spaceAbove = _textSize * 0.8;
-        var rows = Paragraph([new TextRun(title.ToUpperInvariant(), _sectionTitleStyle)], lineSpacing: 1.35);
+        var rows = Paragraph(
+            [new TextRun(Capitals(title, _look.TitlesInCapitals), _sectionTitleStyle)], lineSpacing: 1.35, position: _look.TitlePosition);
 
         // A section without a title still gets the space that separates it from the one above.
         if (rows.Count == 0)
             return [new Row(0) { SpaceBefore = spaceAbove, KeepWithNext = true }];
 
-        var last = rows[^1];
-        rows[^1] = last with
+        if (_look.TitlesHaveLines)
         {
-            Height = last.Height + 4,
-            Rules = [new PlacedRule(_margin, last.Height, _contentWidth, RuleThickness, _headingColor)],
-        };
+            var last = rows[^1];
+            rows[^1] = last with
+            {
+                Height = last.Height + 4,
+                Rules = [new PlacedRule(_margin, last.Height, _contentWidth, RuleThickness, _headingColor)],
+            };
+        }
+
         return SpaceAbove(spaceAbove, KeepTogether(rows, withNext: true));
     }
 
@@ -141,7 +159,7 @@ public partial class ResumeLayout
         return SpaceAbove(1, Paragraph([new TextRun(name, _bold), new TextRun(group.Text, _plain)]));
     }
 
-    private List<Row> EntryRows(Entry entry)
+    private List<Row> EntryRows(Entry entry, SectionKind kind)
     {
         var points = entry.Points.Where(point => !string.IsNullOrWhiteSpace(point.Text)).ToList();
         var dates = new TextRun(entry.Dates, _plain);
@@ -154,14 +172,23 @@ public partial class ResumeLayout
         var firstRight = hasDates ? dates : link;
         var secondRight = hasPlace || !hasDates ? place : link;
 
-        TextRun[] title = string.IsNullOrWhiteSpace(entry.Tools)
-            ? [new TextRun(entry.Title, _bold)]
-            : [new TextRun(entry.Title, _bold), new TextRun("|", _plain), new TextRun(entry.Tools, _italic)];
+        // A certificate or award is known by its own name, so who gave it never comes first.
+        var organizationFirst = _look.OrganizationFirst && kind != SectionKind.Certificates
+            && !string.IsNullOrWhiteSpace(entry.Organization);
+        var (first, second) = organizationFirst ? (entry.Organization, entry.Title) : (entry.Title, entry.Organization);
+
+        // The location is the employer's, so it moves up with it and the dates go beside the job title.
+        if (organizationFirst && hasPlace)
+            (firstRight, secondRight) = (secondRight, firstRight);
+
+        TextRun[] top = string.IsNullOrWhiteSpace(entry.Tools)
+            ? [new TextRun(first, _bold)]
+            : [new TextRun(first, _bold), new TextRun("|", _plain), new TextRun(entry.Tools, _italic)];
 
         List<Row> heading =
         [
-            .. TwoSided(title, firstRight),
-            .. TwoSided([new TextRun(entry.Organization, _italic)], secondRight),
+            .. TwoSided(top, firstRight),
+            .. TwoSided([new TextRun(second, _italic)], secondRight),
             .. hasDates && hasPlace ? Paragraph([link]) : [],
         ];
 
@@ -202,15 +229,15 @@ public partial class ResumeLayout
     }
 
     private List<Row> Paragraph(
-        IEnumerable<TextRun> runs, double indent = 0, double? width = null, double? lineSpacing = null) =>
+        IEnumerable<TextRun> runs, double indent = 0, double? width = null, double? lineSpacing = null,
+        TextPosition position = TextPosition.Left) =>
         [.. LineBreaker.Break(runs, width ?? _contentWidth - indent)
-            .Select(line => TextRow(line, _margin + indent, lineSpacing ?? _lineSpacing))];
+            .Select(line => TextRow(line, StartOf(line, position) + indent, lineSpacing ?? _lineSpacing))];
 
-    private List<Row> Centered(IEnumerable<TextRun> runs) =>
-        [.. LineBreaker.Break(runs, _contentWidth)
-            .Select(WithoutLooseSeparators)
-            .Where(line => line.Count > 0)
-            .Select(line => TextRow(line, (PageLayout.PageWidth - LineBreaker.WidthOf(line)) / 2, _lineSpacing))];
+    private double StartOf(List<Word> line, TextPosition position) =>
+        position == TextPosition.Centered ? (_pageWidth - LineBreaker.WidthOf(line)) / 2 : _margin;
+
+    private static string Capitals(string text, bool inCapitals) => inCapitals ? text.ToUpperInvariant() : text;
 
     // A separator is only useful between two items, not where a line starts or ends.
     private static List<Word> WithoutLooseSeparators(List<Word> line) =>

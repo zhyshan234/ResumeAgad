@@ -298,7 +298,9 @@ public sealed class LayoutFinderTests : IDisposable
 
         Assert.Equal(Looks.All[row], layout.Look);
         Assert.Equal(Looks.All[row].TextSize, layout.TextSize);
-        Assert.Equal(content.Sections.Select(section => section.Title.ToUpperInvariant()), Titles(layout));
+        Assert.Equal(
+            content.Sections.Select(section => layout.Look.TitlesInCapitals ? section.Title.ToUpperInvariant() : section.Title),
+            Titles(layout));
     }
 
     [Theory]
@@ -323,9 +325,66 @@ public sealed class LayoutFinderTests : IDisposable
         var layout = FindLayout(WordFile.Create(body, page, styles));
 
         Assert.Equal(
-            new ResumeLook { Font = expectedFont, TextSize = textSize, LineSpacing = lineSpacing, Margins = margins, HeadingColor = headingColor },
+            new ResumeLook
+            {
+                Font = expectedFont,
+                TextSize = textSize,
+                LineSpacing = lineSpacing,
+                Margins = margins,
+                HeadingColor = headingColor,
+                TitlesInCapitals = false,
+                TitlesHaveLines = false,
+            },
             layout.Look);
         Assert.Equal(halfPoints / 2.0, layout.TextSize);
+    }
+
+    [Theory]
+    [InlineData("center", "ANA SAMPLE", TextPosition.Centered, true)]
+    [InlineData("left", "Ana Sample", TextPosition.Left, false)]
+    [InlineData("right", "Ana Sample", TextPosition.Left, false)]
+    public void The_name_of_a_word_file_shows_where_it_goes(string alignment, string name, TextPosition position, bool inCapitals)
+    {
+        var center = """<w:jc w:val="center"/>""";
+        const string heading = """<w:b/><w:sz w:val="28"/>""";
+        var look = FindLayout(WordFile.Create(
+            WordFile.Write(name, $"""<w:jc w:val="{alignment}"/>""", """<w:sz w:val="40"/>""")
+            + WordFile.Write("ana@example.com", center)
+            + WordFile.Write("WORK HISTORY", center, heading) + WordFile.Write(Paragraph)
+            + WordFile.Write("EDUCATION", center, heading) + WordFile.Write("Example College"))).Look;
+
+        Assert.Equal((position, inCapitals), (look.NamePosition, look.NameInCapitals));
+        Assert.Equal((TextPosition.Centered, true, false), (look.TitlePosition, look.TitlesInCapitals, look.TitlesHaveLines));
+        Assert.Equal(PaperSize.Letter, look.PaperSize);
+    }
+
+    [Theory]
+    [InlineData("Nurse", "Example Hospital, Manila", false)]
+    [InlineData("Example Hospital, Manila", "Nurse", true)]
+    [InlineData("Nurse at Example Hospital", "Manila", false)]
+    [InlineData("Example Hospital - Nurse", "2020 - 2024", true)]
+    [InlineData("2020 - 2024", "Example Hospital | Nurse", true)]
+    [InlineData("University Registrar", "Example College", false)]
+    [InlineData("Example Trading", "Sales Associate", true)]
+    [InlineData("Example Trading Inc.", "Zookeeper", true)]
+    [InlineData("Zookeeper", "Example Trading Inc.", false)]
+    [InlineData("Zookeeper", "Sample and Sons", false)]
+    public void What_comes_first_in_a_job_is_found(string first, string second, bool organizationFirst)
+    {
+        var look = FindLayout(Create(
+            false, "#Education", "Example College", "Diploma in Nursing", "#Experience", "*" + first, second, "-Helped the lead nurse", Paragraph)).Look;
+
+        Assert.Equal(organizationFirst, look.OrganizationFirst);
+    }
+
+    [Theory]
+    [InlineData("Example College", "Diploma in Nursing", true)]
+    [InlineData("Diploma in Nursing", "Example College", false)]
+    public void Schools_show_what_comes_first_when_there_are_no_jobs(string first, string second, bool organizationFirst)
+    {
+        var look = FindLayout(Create(false, "#Education", "*" + first, second, "#Skills", Paragraph)).Look;
+
+        Assert.Equal(organizationFirst, look.OrganizationFirst);
     }
 
     [Fact]

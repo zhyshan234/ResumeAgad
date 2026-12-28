@@ -18,7 +18,8 @@ public partial class ResumeScreen : UserControl
 
     private readonly ChoiceList _top;
     private readonly ChoiceList _sections;
-    private readonly IReadOnlyList<LookChoice> _look = LookChoice.CreateAll();
+    private readonly IReadOnlyList<LookChoice> _pageLook = LookChoice.CreateForPage();
+    private readonly IReadOnlyList<LookChoice> _headingLook = LookChoice.CreateForHeadings();
     private EditSession? _session;
     private string _resumeId = "";
     private TextField? _name;
@@ -30,10 +31,13 @@ public partial class ResumeScreen : UserControl
         _sections = new ChoiceList(Change, Move);
         TopList.ItemsSource = _top;
         SectionList.ItemsSource = _sections;
-        LookList.ItemsSource = _look;
-        foreach (var choice in _look)
+        PageLookList.ItemsSource = _pageLook;
+        HeadingLookList.ItemsSource = _headingLook;
+        foreach (var choice in AllLook)
             choice.Picked += option => ChangeLook(option.Choose);
     }
+
+    private IEnumerable<LookChoice> AllLook => _pageLook.Concat(_headingLook);
 
     public void Open(EditSession session, Resume resume)
     {
@@ -67,7 +71,7 @@ public partial class ResumeScreen : UserControl
         TopCard.Visibility = _top.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         NoSections.Visibility = _sections.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        foreach (var choice in _look)
+        foreach (var choice in AllLook)
             choice.Show(resume.Look);
         OriginalLookButton.Visibility = resume.Look == new ResumeLook() ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -97,8 +101,11 @@ public partial class ResumeScreen : UserControl
     {
         // The lists do not exist on the screen until they are laid out.
         UpdateLayout();
-        if (_look.FirstOrDefault(choice => choice.Differs(before, now)) is { } changed)
-            ((FrameworkElement)LookList.ItemContainerGenerator.ContainerFromItem(changed)).BringIntoView();
+        if (AllLook.FirstOrDefault(choice => choice.Differs(before, now)) is not { } changed)
+            return;
+
+        var list = _pageLook.Contains(changed) ? PageLookList : HeadingLookList;
+        ((FrameworkElement)list.ItemContainerGenerator.ContainerFromItem(changed)).BringIntoView();
     }
 
     private void RevealContent(SavedData data, Resume before, Resume now)
@@ -130,7 +137,7 @@ public partial class ResumeScreen : UserControl
         ChangeLook(_ => new ResumeLook());
 
         // The button goes away, so the focus moves to the first list.
-        FindVisible<ComboBox>(LookList)?.Focus();
+        FindVisible<ComboBox>(PageLookList)?.Focus();
     }
 
     private void Reword_Click(object sender, RoutedEventArgs e)

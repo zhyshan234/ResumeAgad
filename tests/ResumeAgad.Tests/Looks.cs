@@ -18,7 +18,28 @@ public static class Looks
         .. Enum.GetValues<LineSpacing>().Select(spacing => Original with { LineSpacing = spacing }),
         .. Enum.GetValues<Margins>().Select(margins => Original with { Margins = margins }),
         .. Enum.GetValues<HeadingColor>().Select(color => Original with { HeadingColor = color }),
+        Original with { PaperSize = PaperSize.Letter },
+        Original with { NamePosition = TextPosition.Left },
+        Original with { NameInCapitals = false },
+        Original with { TitlePosition = TextPosition.Centered },
+        Original with { TitlesInCapitals = false },
+        Original with { TitlesHaveLines = false },
+        Original with { OrganizationFirst = true },
+        LeastLikeOriginal,
     ];
+
+    /// <summary>The other option for everything that has only two.</summary>
+    public static ResumeLook LeastLikeOriginal => new()
+    {
+        Font = ResumeFont.Sans,
+        PaperSize = PaperSize.Letter,
+        NamePosition = TextPosition.Left,
+        NameInCapitals = false,
+        TitlePosition = TextPosition.Centered,
+        TitlesInCapitals = false,
+        TitlesHaveLines = false,
+        OrganizationFirst = true,
+    };
 
     public static ResumeLook Tightest => new()
     {
