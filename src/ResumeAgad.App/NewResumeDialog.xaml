@@ -14,6 +14,12 @@
                  AutomationProperties.HelpText="{Binding Text, ElementName=Hint}" />
         <TextBlock x:Name="Hint" Style="{StaticResource SoftText}"
                    Text="This becomes the resume's name, such as Marketing officer, Example Bank. You can leave it blank and name it later." />
+        <Label Content="_Start from" Target="{Binding ElementName=StartBox}" Padding="0" Margin="0,16,0,0"
+               FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+        <ComboBox x:Name="StartBox" Style="{StaticResource PickList}" Margin="0,6,0,0"
+                  AutomationProperties.HelpText="{Binding Text, ElementName=StartHint}" />
+        <TextBlock x:Name="StartHint" Style="{StaticResource SoftText}" Margin="0,6,0,0"
+                   Text="A copy keeps the choices, order, wording and look. Changing it does not change the original." />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Content="Cancel" IsCancel="True" Style="{StaticResource SecondButton}"
                     VerticalAlignment="Center" Margin="0,0,16,0" />

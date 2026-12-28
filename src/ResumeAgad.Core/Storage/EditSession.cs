@@ -45,12 +45,20 @@ public class EditSession(DataStore? store, SavedData data, TimeProvider? clock =
             Data.ChangeResume(id, resume => change(resume) with { ChangedAt = _clock.GetLocalNow() }) with { LastUsedResumeId = id },
             typingIn);
 
-    /// <summary>Makes a resume that shows everything, and opens it.</summary>
+    /// <summary>Makes a resume that shows everything, or a copy of another one, and opens it.</summary>
     /// <param name="name">What to call it. If this is blank, it gets a numbered name.</param>
-    public void AddResume(string name = "")
+    /// <param name="copyOf">The ID of the resume to copy, or null to start with everything.</param>
+    public void AddResume(string name = "", string? copyOf = null)
     {
         var id = Guid.NewGuid().ToString();
-        Change(Data.AddResume(id, name, _clock.GetLocalNow()) with { LastUsedResumeId = id });
+        Change(Data.AddResume(id, name, _clock.GetLocalNow(), copyOf) with { LastUsedResumeId = id });
+    }
+
+    /// <summary>Deletes a resume, but not the last one, because the editor always has one open. The saved information stays the same.</summary>
+    public void DeleteResume(string id)
+    {
+        if (Data.Resumes.Count > 1)
+            Change(Data.DeleteResume(id));
     }
 
     /// <summary>Remembers which resume is open. This changes nothing in it, so it is not a step to undo.</summary>

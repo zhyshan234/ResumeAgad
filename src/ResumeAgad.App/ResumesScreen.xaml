@@ -3,46 +3,74 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:ResumeAgad.App">
 
-    <!-- IsTabStop lets the Tab key reach this screen, so the arrow keys can scroll it. -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" IsTabStop="True"
-                  FocusVisualStyle="{StaticResource FocusOutline}" AutomationProperties.Name="My resumes">
-        <StackPanel Margin="24,22,2,2">
-            <WrapPanel>
-                <Label Content="MY RESUMES" Style="{StaticResource PageTitle}" VerticalAlignment="Center" Margin="0,0,22,8"
-                       AutomationProperties.Name="My resumes" AutomationProperties.HeadingLevel="Level1" />
-                <Button Content="_New resume" Click="New_Click" Style="{StaticResource MainButton}"
-                        VerticalAlignment="Center" Margin="0,0,22,8" />
-            </WrapPanel>
-            <TextBlock Text="Keep one for each job. They all use what you saved in My information, and changing one does not change the others."
-                       Style="{StaticResource SoftText}" Margin="0,4,22,18" />
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleIf" />
+    </UserControl.Resources>
 
-            <ItemsControl x:Name="CardList" Focusable="False">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type local:ResumeCard}">
-                        <Border Background="{StaticResource CardBrush}" Width="312" Padding="16" Margin="0,0,22,22">
-                            <StackPanel>
-                                <!-- The top of the first page. The Open button does the same as a click on it, for the keyboard and screen readers. -->
-                                <Border Height="200" ClipToBounds="True" Cursor="Hand" MouseLeftButtonUp="Page_Click"
-                                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                                    <local:PagePreview Page="{Binding FirstPage}" VerticalAlignment="Top" />
-                                </Border>
-                                <TextBlock Text="{Binding Name}" Style="{StaticResource TitleText}" Margin="0,12,0,2"
-                                           AutomationProperties.HeadingLevel="Level2" />
-                                <TextBlock Text="{Binding PageCount}" Style="{StaticResource SoftText}" />
-                                <TextBlock Text="{Binding LastChanged}" Style="{StaticResource SoftText}" />
-                                <Button Content="Open" Click="Open_Click" Style="{StaticResource SecondButton}"
-                                        HorizontalAlignment="Left" Margin="0,12,0,0"
-                                        AutomationProperties.Name="{Binding Name, StringFormat=Open {0}}" />
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
-    </ScrollViewer>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- IsTabStop lets the Tab key reach this screen, so the arrow keys can scroll it. -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" IsTabStop="True"
+                      FocusVisualStyle="{StaticResource FocusOutline}" AutomationProperties.Name="My resumes">
+            <StackPanel Margin="24,22,2,2">
+                <WrapPanel>
+                    <Label Content="MY RESUMES" Style="{StaticResource PageTitle}" VerticalAlignment="Center" Margin="0,0,22,8"
+                           AutomationProperties.Name="My resumes" AutomationProperties.HeadingLevel="Level1" />
+                    <Button Content="_New resume" Click="New_Click" Style="{StaticResource MainButton}"
+                            VerticalAlignment="Center" Margin="0,0,22,8" />
+                </WrapPanel>
+                <TextBlock Text="Keep one for each job. They all use what you saved in My information, and changing one does not change the others."
+                           Style="{StaticResource SoftText}" Margin="0,4,22,18" />
+
+                <ItemsControl x:Name="CardList" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:ResumeCard}">
+                            <Border Background="{StaticResource CardBrush}" Width="312" Padding="16" Margin="0,0,22,22">
+                                <StackPanel>
+                                    <!-- The top of the first page. The Open button does the same as a click on it, for the keyboard and screen readers. -->
+                                    <Border Height="200" ClipToBounds="True" Cursor="Hand" MouseLeftButtonUp="Page_Click"
+                                            BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                                        <local:PagePreview Page="{Binding FirstPage}" VerticalAlignment="Top" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource TitleText}" Margin="0,12,0,2"
+                                               AutomationProperties.HeadingLevel="Level2" />
+                                    <TextBlock Text="{Binding PageCount}" Style="{StaticResource SoftText}" />
+                                    <TextBlock Text="{Binding LastChanged}" Style="{StaticResource SoftText}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button Content="Open" Click="Open_Click" Style="{StaticResource SecondButton}"
+                                                AutomationProperties.Name="{Binding Name, StringFormat=Open {0}}" />
+                                        <Button Content="Copy" Click="Copy_Click" Style="{StaticResource SecondButton}" Margin="8,0,0,0"
+                                                AutomationProperties.Name="{Binding Name, StringFormat=Copy {0}}" />
+                                        <Button Content="Delete" Click="Delete_Click" Style="{StaticResource SecondButton}" Margin="8,0,0,0"
+                                                Visibility="{Binding CanDelete, Converter={StaticResource VisibleIf}}"
+                                                AutomationProperties.Name="{Binding Name, StringFormat=Delete {0}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Stays in view while the cards scroll. -->
+        <Border x:Name="DeletedMessage" Grid.Row="1" Background="{StaticResource CardBrush}" Padding="24,10" Visibility="Collapsed"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Undo" Click="Undo_Click" Style="{StaticResource SecondButton}"
+                        VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.HelpText="{Binding Text, ElementName=DeletedText}" />
+                <TextBlock x:Name="DeletedText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+    </Grid>
 </UserControl>

@@ -18,7 +18,7 @@ public record SavedData
     [JsonRequired] public ImmutableList<Section> Sections { get; init; } = [];
     [JsonRequired] public ImmutableList<Resume> Resumes { get; init; } = [];
 
-    /// <summary>The resume that was opened or changed last, or null if none was yet.</summary>
+    /// <summary>The resume that was opened or changed last, or null if none was yet. It may be deleted since.</summary>
     public string? LastUsedResumeId { get; init; }
 
     /// <summary>The resume to open. It is the first one until another is used.</summary>
@@ -33,13 +33,19 @@ public record SavedData
 
     public SavedData DeleteSection(string id) => this with { Sections = Sections.RemoveAll(section => section.Id == id) };
 
-    /// <summary>Adds a resume with no choices made, so it shows everything that is saved.</summary>
+    /// <summary>Adds a resume, either with no choices made, so it shows everything that is saved, or with the choices of another.</summary>
     /// <param name="name">What to call it. If this is blank, it gets a numbered name.</param>
-    public SavedData AddResume(string id, string name, DateTimeOffset now)
+    /// <param name="copyOf">The ID of the resume to copy, or null to start with everything.</param>
+    public SavedData AddResume(string id, string name, DateTimeOffset now, string? copyOf = null)
     {
         name = string.IsNullOrWhiteSpace(name) ? NextNumberedName() : name.Trim();
-        return this with { Resumes = Resumes.Add(new Resume { Id = id, Name = name, ChangedAt = now }) };
+
+        // A copy is for another job, so it does not keep the job posting.
+        var start = FindResume(copyOf) ?? new Resume { Id = id };
+        return this with { Resumes = Resumes.Add(start with { Id = id, Name = name, JobPosting = "", ChangedAt = now }) };
     }
+
+    public SavedData DeleteResume(string id) => this with { Resumes = Resumes.RemoveAll(resume => resume.Id == id) };
 
     // Each of these numbers could be taken by one resume at most, so one of them is free.
     private string NextNumberedName() =>

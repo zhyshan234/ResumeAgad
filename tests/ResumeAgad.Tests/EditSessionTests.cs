@@ -463,6 +463,139 @@ public sealed class EditSessionTests : IDisposable
     }
 
     [Fact]
+    public void A_copy_keeps_the_choices_order_wording_and_look()
+    {
+        var summary = RewordableText.TextOf(_session.Data.Sections[0]);
+        _session.ChangeResume("r1", resume => summary.Reword(resume.Hide("j1").Hide(ProfileDetail.Phone), "Only here"));
+        _session.ChangeResume("r1", resume => resume.MoveTo("projects", "summary", _session.Data) with { Look = Looks.Roomiest });
+        var before = _session.Data;
+        var original = before.Resumes[0];
+        Assert.NotEqual("", original.JobPosting);
+
+        _session.AddResume("Marketing officer", copyOf: "r1");
+        Assert.True(_session.TrySave());
+
+        var saved = Loaded();
+        var copy = saved.LastUsedResume;
+        Assert.Equal(3, saved.Resumes.Count);
+        Assert.Equal(copy.Id, saved.Resumes[2].Id);
+        Assert.DoesNotContain(copy.Id, before.Resumes.Select(resume => resume.Id));
+        Assert.Equivalent(
+            original with { Id = copy.Id, Name = "Marketing officer", JobPosting = "", ChangedAt = Now }, copy, strict: true);
+        Assert.Equal(Shown("r1"), Shown(copy.Id));
+        Assert.Equivalent(before.Resumes, saved.Resumes.Take(2), strict: true);
+        Assert.Equivalent(before.Sections, saved.Sections, strict: true);
+    }
+
+    [Fact]
+    public void A_copy_left_without_a_name_gets_a_numbered_one()
+    {
+        _session.AddResume(copyOf: "r1");
+
+        Assert.Equal("Resume 3", _session.Data.LastUsedResume.Name);
+    }
+
+    [Fact]
+    public void Changing_a_copy_does_not_change_the_original_and_the_other_way_around()
+    {
+        var summary = RewordableText.TextOf(_session.Data.Sections[0]);
+        _session.AddResume(copyOf: "r2");
+        var id = _session.Data.LastUsedResume.Id;
+        var original = Shown("r2");
+
+        _session.ChangeResume(id, resume => summary.Reword(resume.Hide("j1"), "Only in the copy"));
+        _session.ChangeResume(id, resume => resume.MoveTo("projects", "summary", _session.Data) with { Look = Looks.Roomiest });
+        Assert.Contains("Only in the copy", Shown(id));
+        Assert.Equal(original, Shown("r2"));
+        Assert.Equivalent(SampleData.Create().Resumes, _session.Data.Resumes.Take(2), strict: true);
+
+        var copy = Shown(id);
+        _session.ChangeResume("r2", resume => summary.Reword(resume.Hide("projects"), "Only in the original"));
+        Assert.Contains("Only in the original", Shown("r2"));
+        Assert.Equal(copy, Shown(id));
+    }
+
+    [Fact]
+    public void Copying_a_resume_is_undone_and_redone_in_one_step()
+    {
+        var before = _session.Data;
+        _session.AddResume(copyOf: "r2");
+        var after = _session.Data;
+
+        _session.Undo();
+        Assert.Same(before, _session.Data);
+
+        _session.Redo();
+        Assert.Equal(after.Resumes, _session.Data.Resumes);
+    }
+
+    [Fact]
+    public void Deleting_a_resume_is_saved_and_deletes_nothing_else()
+    {
+        var before = SampleData.Create();
+
+        _session.DeleteResume("r1");
+        Assert.True(_session.TrySave());
+
+        var saved = Loaded();
+        Assert.Equivalent(before.Resumes.Skip(1), saved.Resumes, strict: true);
+        Assert.Equivalent(before.Profile, saved.Profile, strict: true);
+        Assert.Equivalent(before.Sections, saved.Sections, strict: true);
+    }
+
+    [Fact]
+    public void Deleting_a_resume_is_undone_and_redone_in_one_step()
+    {
+        var before = _session.Data;
+        _session.DeleteResume("r1");
+
+        _session.Undo();
+        Assert.Equal(before.Resumes, _session.Data.Resumes);
+        Assert.False(_session.CanUndo);
+
+        _session.Redo();
+        Assert.Equal(["r2"], _session.Data.Resumes.Select(resume => resume.Id));
+    }
+
+    [Fact]
+    public void Deleting_the_open_resume_opens_the_first_one_and_undo_opens_it_again()
+    {
+        _session.AddResume();
+        _session.OpenResume("r2");
+
+        _session.DeleteResume("r2");
+        Assert.True(_session.TrySave());
+        Assert.Equal("r1", _session.Data.LastUsedResume.Id);
+        Assert.Equal("r1", Loaded().LastUsedResume.Id);
+
+        _session.Undo();
+        Assert.Equal("r2", _session.Data.LastUsedResume.Id);
+    }
+
+    [Fact]
+    public void Deleting_another_resume_keeps_the_open_one_open()
+    {
+        _session.OpenResume("r2");
+
+        _session.DeleteResume("r1");
+
+        Assert.Equal("r2", _session.Data.LastUsedResume.Id);
+    }
+
+    [Fact]
+    public void The_last_resume_cannot_be_deleted()
+    {
+        _session.DeleteResume("r1");
+        var before = _session.Data;
+
+        _session.DeleteResume("r2");
+
+        Assert.Same(before, _session.Data);
+        _session.Undo();
+        Assert.Equal(2, _session.Data.Resumes.Count);
+    }
+
+    [Fact]
     public void Changing_the_information_updates_every_resume_except_reworded_text()
     {
         _session.AddResume();
