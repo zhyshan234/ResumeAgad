@@ -203,7 +203,7 @@ public sealed class ExampleFileTests : IDisposable
     }
 
     [Fact]
-    public void A_file_that_is_not_a_PDF_gets_a_message() =>
+    public void A_file_of_another_kind_gets_a_message() =>
         Assert.Contains("not a PDF", Message("Alex Sample, content writer"u8.ToArray()));
 
     [Fact]

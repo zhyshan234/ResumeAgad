@@ -21,12 +21,13 @@
   <ItemGroup>
     <None Include="Fonts\LICENSE.txt" Link="licenses\Barlow fonts\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\ResumeAgad.Core\Fonts\LICENSE.txt" Link="licenses\Liberation fonts\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\ResumeAgad.Core\Licenses\OpenXml.txt" Link="licenses\Open XML SDK\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\ResumeAgad.Core\Licenses\PdfPig.txt" Link="licenses\PdfPig\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Libraries that come without a license file, so the project keeps a copy and lists it above. -->
   <ItemGroup>
-    <LicenseKeptInProject Include="PdfPig" />
+    <LicenseKeptInProject Include="PdfPig;DocumentFormat.OpenXml;DocumentFormat.OpenXml.Framework" />
   </ItemGroup>
 
   <!-- Adds the license of every library that ships with the app, including .NET, to the licenses folder. -->
