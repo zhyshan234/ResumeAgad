@@ -11,11 +11,11 @@ public partial class ResumePreview : UserControl
 
     public event Action? ChooseChosen;
 
-    /// <param name="resumeName">What the resume is called, or null for a preview of everything the user saved.</param>
-    public void Show(PageLayout layout, string? resumeName)
+    /// <param name="title">What is shown, such as the resume's name, or null for a preview of everything the user saved.</param>
+    public void Show(PageLayout layout, string? title)
     {
-        var isResume = resumeName is not null;
-        Heading.Text = resumeName ?? "Everything in the sections you use";
+        var isResume = title is not null;
+        Heading.Text = title ?? "Everything in the sections you use";
         ChooseButton.Visibility = isResume ? Visibility.Collapsed : Visibility.Visible;
         PageList.ItemsSource = layout.Pages;
         PageCount.Text = layout switch

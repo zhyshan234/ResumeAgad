@@ -3,6 +3,16 @@ namespace ResumeAgad.Core;
 /// <summary>A made-up person, for trying the app and for tests.</summary>
 public static class SampleData
 {
+    /// <summary>The made-up person, together with the sections that only the user has. The usual sections have the same IDs in both.</summary>
+    public static SavedData CreateFor(SavedData data)
+    {
+        var sample = Create();
+        return sample with
+        {
+            Sections = [.. sample.Sections, .. data.Sections.Where(section => sample.Sections.TrueForAll(other => other.Id != section.Id))],
+        };
+    }
+
     public static SavedData Create() => new()
     {
         Profile = new Profile

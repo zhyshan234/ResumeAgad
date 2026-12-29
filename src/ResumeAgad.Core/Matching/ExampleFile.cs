@@ -8,7 +8,7 @@ public static class ExampleFile
     public const int LargestSize = 20 * 1024 * 1024;
 
     // The first pages show the layout. Later ones only take time.
-    internal const int MostPages = 4;
+    public const int MostPages = 4;
 
     // A scan can still have a few letters, such as a page number or the name of the scanning app.
     private const int FewestLetters = 80;

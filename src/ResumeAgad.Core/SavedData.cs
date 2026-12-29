@@ -25,6 +25,9 @@ public record SavedData
     /// <summary>The resume to open. It is the first one until another is used.</summary>
     [JsonIgnore] public Resume LastUsedResume => FindResume(LastUsedResumeId) ?? Resumes[0];
 
+    /// <summary>Whether anything is saved in the sections. Someone who has just started may have only their name.</summary>
+    [JsonIgnore] public bool HasContent => Sections.Exists(section => !string.IsNullOrWhiteSpace(section.Text) || !section.Entries.IsEmpty);
+
     public Resume? FindResume(string? id) => Resumes.Find(resume => resume.Id == id);
 
     public SavedData AddSection(Section section) => this with { Sections = Sections.Add(section) };

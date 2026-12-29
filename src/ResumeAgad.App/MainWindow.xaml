@@ -109,7 +109,8 @@
             </DockPanel>
 
             <local:ResumesScreen x:Name="Resumes" OpenChosen="OpenResume" NewChosen="MakeResume" DeleteChosen="DeleteResume"
-                                 UndoChosen="Undo" Visibility="Collapsed" />
+                                 MatchChosen="OpenMatch" UndoChosen="Undo" Visibility="Collapsed" />
+            <local:MatchScreen x:Name="Match" BackChosen="CloseMatch" Visibility="Collapsed" />
         </Grid>
     </DockPanel>
 </Window>

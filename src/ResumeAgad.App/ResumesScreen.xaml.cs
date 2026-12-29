@@ -16,6 +16,9 @@ public partial class ResumesScreen : UserControl
     /// <summary>Passes on the ID of the resume to copy, or null for one that starts with everything.</summary>
     public event Action<string?>? NewChosen;
 
+    /// <summary>Asks to follow the layout of an example.</summary>
+    public event Action? MatchChosen;
+
     /// <summary>Passes on the ID of the resume to open.</summary>
     public event Action<string>? OpenChosen;
 
@@ -52,7 +55,12 @@ public partial class ResumesScreen : UserControl
         ((FrameworkElement)CardList.ItemContainerGenerator.ContainerFromItem(card)).BringIntoView();
     }
 
+    /// <summary>Puts the focus back where the user left to match an example.</summary>
+    public void FocusMatch() => MatchButton.Focus();
+
     private void New_Click(object sender, RoutedEventArgs e) => NewChosen?.Invoke(null);
+
+    private void Match_Click(object sender, RoutedEventArgs e) => MatchChosen?.Invoke();
 
     private void Copy_Click(object sender, RoutedEventArgs e) => NewChosen?.Invoke(CardOf(sender).Id);
 

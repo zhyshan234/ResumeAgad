@@ -21,6 +21,9 @@ public class TextField(string label, string text, Action<string> change) : INoti
     /// <summary>False when a title above the box already says what it is for. Screen readers still read the label.</summary>
     public bool ShowsLabel { get; init; } = true;
 
+    /// <summary>True for text that is not saved, so the app's undo does not cover it.</summary>
+    public bool HasOwnUndo { get; init; }
+
     /// <summary>Shows text that was changed outside this box, such as by undo.</summary>
     public void Show(string saved)
     {
