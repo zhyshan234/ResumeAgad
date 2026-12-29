@@ -2,6 +2,39 @@
 
 What changed in each version of ResumeAgad, newest first. Version numbers follow [Semantic Versioning](https://semver.org).
 
+## 0.6.0 - 2026-12-29
+
+The first version where a matched resume follows the design of the example, with its colors and columns. Its content and order can still be changed in the editor.
+
+### Added
+
+- Two columns, with the side column on the left or right. The user picks which sections go in it, how wide it is and whether it has a color behind it.
+- Designs for sections: titles on colored bands, titles on solid bars, or a box around each section.
+- A colored banner behind the name, a larger name, contact details beside the name, and dates on the left.
+- **Match an example** finds these designs, and uses the example's own colors. It makes a color darker or lighter where text would be hard to read.
+- All of these can be changed under **Look** for any resume. The colors of an example can be used only in resumes made from it.
+
+### Changed
+
+- **Match an example** reads more kinds of resumes, and names saved sections that the example has no heading for.
+- Choices under **Look** that would change nothing are hidden.
+- Information from 0.5 opens in 0.6 with its resumes unchanged. After 0.6 saves a change, 0.5 cannot open it. Version 0.5 also cannot restore backups made with 0.6.
+
+### Fixed
+
+- A heading such as "Education & Certifications" now shows both saved sections. Before, the certifications were left out.
+- A one-column example with dates on the left is no longer called two-column.
+
+### Known limits
+
+- Matching follows a design closely, but is not an exact copy. The app uses its own two fonts, and does not copy photos, icons or skill bars.
+- Some software that employers use mixes up the text of two columns. One column is safer when a resume will be read by software.
+- Only the first four pages of an example are read. Scans, photos, files with a password and older .doc files cannot be read.
+- Common headings are recognized in English only. An example without at least two of them gets a message instead of a layout.
+- The saved information and backups are not encrypted. Anyone who can open the files can read them.
+- The setup file is not signed, so Windows may show a warning. PCs with Smart App Control turned on may block it.
+- The app does not update itself. Install a new version by downloading its setup file.
+
 ## 0.5.0 - 2026-12-29
 
 The first version where people can match a resume they like. The app reads its headings and look, and makes a resume that follows them with the user's own information.
