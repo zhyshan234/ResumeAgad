@@ -33,14 +33,14 @@ public partial record LayoutMatch(ImmutableList<MatchedSection> Sections, Resume
         var sections = ImmutableList.CreateBuilder<MatchedSection>();
         foreach (var (index, example) in layout.Sections.Index())
         {
-            sections.Add(new MatchedSection(ToTitleCase(example.Title), ids[index]));
+            sections.Add(new MatchedSection(ToTitleCase(example.Title), ids[index]) { IsInSide = example.IsInSide });
 
             // A heading such as Education & Certifications has room for two saved sections.
             foreach (var topic in example.OtherTopics.Select(topic => new ExampleSection("", topic)))
             {
                 if ((free.Find(section => HaveSameTopic(topic, section)) ?? free.Find(section => HasKindOfTopic(topic, section))) is { } found)
                 {
-                    sections.Add(new MatchedSection("", found.Id) { SharesHeading = true });
+                    sections.Add(new MatchedSection("", found.Id) { SharesHeading = true, IsInSide = example.IsInSide });
                     free.Remove(found);
                 }
             }
@@ -70,6 +70,7 @@ public partial record LayoutMatch(ImmutableList<MatchedSection> Sections, Resume
             .Where((heading, index) => heading.IsUsed && !IsRepeated(index))
             .Select((heading, index) => (
                 Title: TitleOf(heading, data),
+                heading.IsInSide,
                 Section: data.Sections.Find(section => section.Id == heading.SectionId)
                     ?? new Section { Id = $"{id}-{index + 1}", Kind = SectionKind.Custom, Title = heading.Title }))
             .ToImmutableList();
@@ -92,6 +93,11 @@ public partial record LayoutMatch(ImmutableList<MatchedSection> Sections, Resume
                 HiddenIds = resume.HiddenIds.Except(usedIds).Union(unusedIds),
                 SectionOrder = [.. usedIds, .. resume.SectionOrder.Except(usedIds)],
                 Look = Look,
+
+                // Without a side column nothing was decided, so the sections go where they usually do if the user adds one.
+                InSideColumn = Look.SideColumn == SideColumn.None
+                    ? resume.InSideColumn
+                    : used.ToImmutableDictionary(heading => heading.Section.Id, heading => heading.IsInSide),
             };
             return used.Aggregate(resume, (current, heading) => RewordableText.TitleOf(heading.Section).Reword(current, heading.Title));
         });
@@ -167,6 +173,9 @@ public record MatchedSection(string Title, string? SectionId)
 {
     /// <summary>False when the user leaves the heading out.</summary>
     public bool IsUsed { get; init; } = true;
+
+    /// <summary>Whether it goes in the side column, when the look has one.</summary>
+    public bool IsInSide { get; init; }
 
     /// <summary>Whether it goes under the heading above, as certificates do in Education and Certifications.</summary>
     public bool SharesHeading { get; init; }

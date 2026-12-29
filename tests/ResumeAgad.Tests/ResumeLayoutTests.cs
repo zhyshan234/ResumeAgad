@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using ResumeAgad.Core;
 using ResumeAgad.Core.Layout;
 
@@ -454,15 +455,33 @@ public class ResumeLayoutTests
 
     [Theory]
     [MemberData(nameof(Looks.Rows), MemberType = typeof(Looks))]
-    public void Every_color_is_easy_to_read_on_white(int row)
+    public void Every_color_is_easy_to_read_on_what_is_behind_it(int row)
     {
-        var layout = LayOut(Data.Resumes[0] with { Look = Looks.All[row] });
-
-        Assert.All(TextsOn(layout), text => Assert.True(ContrastWithWhite(text.Style.Color) >= 4.5));
+        AssertReadable(LayOut(Data.Resumes[0] with { Look = Looks.All[row] }));
     }
 
+    [Fact]
+    public void Every_heading_color_is_easy_to_read_in_every_design()
+    {
+        foreach (var color in Enum.GetValues<HeadingColor>())
+        foreach (var design in Enum.GetValues<SectionDesign>())
+            AssertReadable(LayOut(Data.Resumes[0] with { Look = new() { HeadingColor = color, SectionDesign = design, NameHasBanner = true } }));
+    }
+
+    private static void AssertReadable(PageLayout layout) => Assert.All(layout.Pages, page => Assert.All(page.Texts, text =>
+    {
+        var behind = page.Rules.LastOrDefault(rule => rule.X <= text.X && rule.X + rule.Width > text.X && rule.Y < text.Y && rule.Y + rule.Thickness > text.Y);
+        Assert.True(Contrast(text.Style.Color, behind?.Color ?? "#ffffff") >= 4.5);
+    }));
+
     // The contrast ratio from the Web Content Accessibility Guidelines.
-    private static double ContrastWithWhite(string color)
+    private static double Contrast(string color, string other)
+    {
+        var lights = new[] { LightOf(color), LightOf(other) }.Order().ToList();
+        return (lights[1] + 0.05) / (lights[0] + 0.05);
+    }
+
+    private static double LightOf(string color)
     {
         double Light(int start)
         {
@@ -470,7 +489,7 @@ public class ResumeLayoutTests
             return share <= 0.04045 ? share / 12.92 : Math.Pow((share + 0.055) / 1.055, 2.4);
         }
 
-        return 1.05 / (0.2126 * Light(1) + 0.7152 * Light(3) + 0.0722 * Light(5) + 0.05);
+        return 0.2126 * Light(1) + 0.7152 * Light(3) + 0.0722 * Light(5);
     }
 
     [Theory]
@@ -488,13 +507,21 @@ public class ResumeLayoutTests
         // Nothing is lost or put in another order.
         Assert.Equal(
             string.Concat(Enumerable.Range(1, 40).Select(n =>
-                (look.OrganizationFirst ? $"Example Co.2024Job {n}" : $"Job {n}2024Example Co.") + $"•{n} {LongText}")).Replace(" ", ""),
+                (look, look.OrganizationFirst) switch
+                {
+                    ({ DatesOnLeft: true }, true) => $"2024Example Co.Job {n}",
+                    ({ DatesOnLeft: true }, false) => $"2024Job {n}Example Co.",
+                    (_, true) => $"Example Co.2024Job {n}",
+                    _ => $"Job {n}2024Example Co.",
+                } + $"•{n} {LongText}")).Replace(" ", ""),
             string.Concat(TextsOn(layout).Skip(2).Select(text => text.Text)).Replace(" ", "")
                 .Replace((look.TitlesInCapitals ? "ABOUT" : "About") + word, ""));
 
         // A line breaks only when the next word does not fit.
-        var right = layout.Pages[0].Width - margin;
-        var lines = TextsOn(layout).Where(text => text.X > margin + 5 && text.X < margin + 20).ToList();
+        var inset = look.SectionDesign == SectionDesign.Open ? 0 : look.TextSize * 1.4;
+        var right = layout.Pages[0].Width - margin - inset;
+        var pointStart = TextsOn(layout).SkipWhile(text => text.Text != "•").ElementAt(1).X;
+        var lines = TextsOn(layout).Where(text => Math.Abs(text.X - pointStart) < 0.01).ToList();
         Assert.All(lines.Zip(lines.Skip(1)).Where(pair => !pair.First.Text.EndsWith("next.")), pair =>
         {
             var nextWord = " " + pair.Second.Text.Split(' ')[0];
@@ -504,6 +531,173 @@ public class ResumeLayoutTests
         // Each job stays with the first line of its point.
         Assert.All(layout.Pages, page => Assert.Equal(
             page.Texts.Count(text => text.Text.StartsWith("Job ")), page.Texts.Count(text => text.Text == "•")));
+    }
+
+    private static readonly ResumeContent Everything = ResumeContent.From(Data, new Resume { Id = "all" });
+
+    // Rectangles that are thicker than a line and have a color of the look.
+    private static List<PlacedRule> Bars(Page page) => [.. page.Rules.Where(rule => rule.Thickness > 5 && rule.Width > 5)];
+
+    [Fact]
+    public void Bands_are_behind_the_titles_in_one_frame()
+    {
+        var look = new ResumeLook { SectionDesign = SectionDesign.Bands, TextSize = 9.5 };
+        var page = ResumeLayout.Create(Everything with { Look = look }).Pages[0];
+        var bars = Bars(page);
+
+        // One for the contact details, and one for each section.
+        Assert.Equal(1 + Everything.Sections.Count, bars.Count);
+        Assert.All(bars, bar => Assert.Equal((Left, Right - Left), (bar.X, bar.Width)));
+        Assert.All(Everything.Sections.Zip(bars.Skip(1)), pair =>
+        {
+            var title = page.Texts.Single(text => text.Text == pair.First.Title.ToUpperInvariant());
+            Assert.InRange(title.Y, pair.Second.Y, pair.Second.Y + pair.Second.Thickness);
+        });
+
+        var sides = page.Rules.Where(rule => rule.Width < 1).ToList();
+        Assert.Equal(2, sides.Count);
+        Assert.All(page.Texts, text => Assert.InRange(text.Y, sides[0].Y, sides[0].Y + sides[0].Thickness));
+        AssertInsideMargins(new PageLayout([page]));
+    }
+
+    [Fact]
+    public void Each_section_has_a_box_that_closes_on_every_page()
+    {
+        var layout = LayOut(new ResumeLook { SectionDesign = SectionDesign.Boxes }, Paragraph(LongText), ManyJobs);
+
+        Assert.True(layout.Pages.Count > 1);
+        Assert.Equal(4, layout.Pages[0].Rules.Count(rule => rule.Width < 1));
+        Assert.All(layout.Pages.Skip(1), page => Assert.Equal(2, page.Rules.Count(rule => rule.Width < 1)));
+        Assert.All(layout.Pages, page =>
+        {
+            var sides = page.Rules.Where(rule => rule.Width < 1).ToList();
+            Assert.All(page.Texts.Where(text => text.Text != "ALEX SAMPLE"), text =>
+                Assert.Contains(sides, side => text.Y > side.Y + 5 && text.Y < side.Y + side.Thickness));
+            Assert.All(sides, side => Assert.InRange(side.Y + side.Thickness, 0, page.Height - Left + 0.01));
+        });
+    }
+
+    [Theory]
+    [InlineData(SectionDesign.Open, 0)]
+    [InlineData(SectionDesign.Bands, 1)]
+    [InlineData(SectionDesign.Boxes, 1)]
+    public void A_section_without_a_title_goes_on_with_the_one_above(SectionDesign design, int frames)
+    {
+        var layout = LayOut(new ResumeLook { SectionDesign = design }, Jobs(Job("Nurse")), Paragraph("More") with { Title = " " });
+
+        Assert.Equal(["ALEX SAMPLE", "EXPERIENCE", "Nurse 2024", "Example Co.", "More"], LinesOf(layout));
+        Assert.Equal(2 * frames, layout.Pages[0].Rules.Count(rule => rule.Width < 1));
+    }
+
+    [Fact]
+    public void Dates_on_the_left_are_read_first_and_are_beside_the_job()
+    {
+        var job = Job("Designer", LongText) with { Dates = "August 2022 - October 2025, and then again in 2026", Location = "Manila" };
+        var layout = LayOut(new ResumeLook { DatesOnLeft = true }, Jobs(job, Job("Nurse")), Paragraph(LongText));
+        var texts = TextsOn(layout).Skip(2).ToList();
+
+        Assert.True(texts.IndexOf(Find(layout, "Designer")) > 1);
+        Assert.Equal(job.Dates, string.Join(" ", texts.TakeWhile(text => text.Text != "Designer").Select(text => text.Text)));
+        Assert.All(texts.TakeWhile(text => text.Text != "Designer"), date => Assert.Equal(Left, date.X));
+        Assert.Contains("| Manila", texts.Select(text => text.Text));
+        Assert.Equal(Find(layout, "Designer").X, Find(layout, "Nurse").X);
+        Assert.Equal(Find(layout, "Nurse").Y, Find(layout, "2024").Y);
+
+        // Text without dates uses the whole width.
+        Assert.Equal(Left, texts[^1].X);
+        AssertInsideMargins(layout);
+    }
+
+    [Fact]
+    public void An_entry_with_only_dates_on_the_left_keeps_its_height()
+    {
+        var blank = new Entry { Id = "blank", Dates = "2020" };
+        var layout = LayOut(new ResumeLook { DatesOnLeft = true }, Jobs(blank, Job("Nurse")));
+
+        Assert.True(Find(layout, "2024").Y - Find(layout, "2020").Y > 10);
+    }
+
+    [Theory]
+    [InlineData(SideColumn.Left)]
+    [InlineData(SideColumn.Right)]
+    public void Two_columns_are_beside_each_other_and_read_one_after_the_other(SideColumn side)
+    {
+        foreach (var design in Enum.GetValues<SectionDesign>())
+        {
+            var content = Everything with { Look = new() { SideColumn = side, SectionDesign = design }, SideIds = ["skills", "education"] };
+            var layout = ResumeLayout.Create(content);
+            var titles = TextsOn(layout).Where(text => content.Sections.Exists(section => section.Title.ToUpperInvariant() == text.Text)).ToList();
+
+            Assert.Equal(["SUMMARY", "EXPERIENCE", "PROJECTS", "ACHIEVEMENTS & CERTIFICATIONS", "EDUCATION", "SKILLS"], titles.Select(title => title.Text));
+            Assert.Equal(side == SideColumn.Left, titles[0].X > titles[^1].X);
+            Assert.Equal(titles[0].Y, titles[4].Y);
+            AssertInsideMargins(layout);
+
+            // No text of one column reaches into the other.
+            var page = layout.Pages[0];
+            var first = page.Texts.IndexOf(titles[4]);
+            var (main, narrow) = (page.Texts.Take(first).SkipWhile(text => text != titles[0]).ToList(), page.Texts.Skip(first).ToList());
+            var (left, right) = side == SideColumn.Left ? (narrow, main) : (main, narrow);
+            Assert.True(left.Max(text => text.X + text.Width) < right.Min(text => text.X));
+        }
+    }
+
+    [Fact]
+    public void Each_column_goes_on_to_the_next_page_by_itself()
+    {
+        var look = new ResumeLook { SideColumn = SideColumn.Right, SectionDesign = SectionDesign.Bands };
+        var layout = ResumeLayout.Create(new ResumeContent(new Profile { Name = "Alex Sample" }, [ManyJobs, Paragraph("Beside")])
+        {
+            Look = look, SideIds = ["about"],
+        });
+
+        Assert.True(layout.Pages.Count > 2);
+        Assert.Equal(0, PageOf(layout, "Beside"));
+        Assert.Equal(Enumerable.Range(1, 40).Select(n => $"Job {n}"), TextsOn(layout).Select(text => text.Text).Where(text => text.StartsWith("Job ")));
+        AssertInsideMargins(layout);
+
+        // Both frames end together on the first page.
+        Assert.Single(layout.Pages[0].Rules.Where(rule => rule.Width < 1).Skip(2).Select(rule => Math.Round(rule.Y + rule.Thickness, 3)).Distinct());
+    }
+
+    [Fact]
+    public void A_column_with_nothing_in_it_leaves_one_column()
+    {
+        var one = ResumeLayout.Create(Everything);
+
+        foreach (var ids in new[] { ImmutableHashSet<string>.Empty, [.. Everything.Sections.Select(section => section.Id)] })
+        {
+            var layout = ResumeLayout.Create(Everything with { Look = new() { SideColumn = SideColumn.Left }, SideIds = ids });
+            Assert.Equal(LinesOf(one), LinesOf(layout));
+        }
+    }
+
+    [Fact]
+    public void Contact_details_can_be_beside_the_name()
+    {
+        var layout = ResumeLayout.Create(Everything with { Look = Looks.BoxedColumns });
+        var texts = TextsOn(layout).Select(text => text.Text).ToList();
+
+        Assert.Equal(
+            ["Alex Sample", "Digital Marketing Specialist", "Quezon City, Philippines", "(02) 5550 0142", "alex.sample@example.com"],
+            texts.Take(5).Select(text => text == "ALEX SAMPLE" ? "Alex Sample" : text));
+        Assert.True(Find(layout, "(02) 5550 0142").X > layout.Pages[0].Width / 2);
+
+        var bars = Bars(layout.Pages[0]).Take(2).ToList();
+        Assert.Equal((bars[0].Y, bars[0].Thickness), (bars[1].Y, bars[1].Thickness));
+        AssertInsideMargins(layout);
+
+        // Someone without a name keeps the usual lines.
+        var unnamed = ResumeLayout.Create(new ResumeContent(Data.Profile with { Name = "", Headline = "" }, []) { Look = Looks.BoxedColumns });
+        Assert.Contains("(02) 5550 0142 •", LinesOf(unnamed)[0]);
+    }
+
+    [Fact]
+    public void The_name_can_be_large_and_not_bold()
+    {
+        var name = LayOut(new ResumeLook { NameIsLarge = true, NameInBold = false }, Paragraph("Text")).Pages[0].Texts[0];
+
+        Assert.Equal((FontFace.Regular, 10.5 * 2.7), (name.Style.Face, name.Style.Size));
     }
 
     [Fact]

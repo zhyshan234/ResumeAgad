@@ -11,6 +11,11 @@ internal static partial class LookFinder
 
     private const int LongestName = 45;
 
+    private const int LongestDate = 32;
+
+    // The space between the side of a box and the text in it.
+    private const double LeastBoxSpace = 3;
+
     // The name and contact details take up the top of a page, up to this part of its width.
     private const double TopArea = 0.55;
 
@@ -19,34 +24,75 @@ internal static partial class LookFinder
 
     /// <param name="headings">All headings, which are never the person's name.</param>
     /// <param name="mainHeadings">The headings of the main column. The ones beside it can have another style.</param>
-    /// <param name="organizationFirst">Whether the employer or school comes first in each entry.</param>
     public static ResumeLook Find(
-        ImmutableList<PageText> texts, ImmutableList<Heading> headings, ImmutableList<Heading> mainHeadings, double textSize,
-        bool organizationFirst)
+        ImmutableList<PageText> texts, ImmutableList<Heading> headings, ImmutableList<Heading> mainHeadings, ExampleColumns columns,
+        double textSize)
     {
         var look = new ResumeLook();
         var margin = MarginOf(texts);
         var name = NameIn(texts, headings, textSize);
+        look = look with
+        {
+            TextSize = ResumeLook.TextSizes.MinBy(size => Math.Abs(size - textSize)),
+            SectionDesign = AreMost(HasBand) ? SectionDesign.Bands : AreMost(HasBox) ? SectionDesign.Boxes : SectionDesign.Open,
+        };
         return look with
         {
             Font = PageText.MostCommon(texts, text => FontOf(text.Font)),
-            TextSize = ResumeLook.TextSizes.MinBy(size => Math.Abs(size - textSize)),
             LineSpacing = LineSpacingOf(texts, textSize) is { } spacing
                 ? Closest<LineSpacing>(option => ResumeLayout.LineSpacingOf(look with { LineSpacing = option }) - spacing)
                 : look.LineSpacing,
-            Margins = Closest<Margins>(option => ResumeLayout.MarginOf(look with { Margins = option }) - margin),
+            Margins = Closest<Margins>(option => ResumeLayout.TextMarginOf(look with { Margins = option }) - margin),
             HeadingColor = mainHeadings.CountBy(heading => HeadingColorOf(heading.Style.Color)).MaxBy(count => count.Value).Key,
             PaperSize = Closest<PaperSize>(option =>
                 ResumeLayout.PageSizeOf(look with { PaperSize = option }).Width - texts[0].PageWidth),
-            NamePosition = name is null ? look.NamePosition : PositionOf(name, margin),
+            NamePosition = name is null ? look.NamePosition : IsAtColumnStart(name) ? TextPosition.Left : PositionOf(name, margin),
             NameInCapitals = name is null ? look.NameInCapitals : HeadingStyle.Of(name.Text).IsCapitals,
+            NameInBold = name is null || name.Text.IsBold || BoldName().IsMatch(name.Text.Font),
+            NameIsLarge = name is not null && name.Text.Size / textSize > (ResumeLayout.UsualName + ResumeLayout.LargeName) / 2,
+            NameHasBanner = name is not null && WordValues.IsDark(name.Text.Background),
+            ContactBesideName = name is not null && HasContactBeside(name),
+            DatesOnLeft = HasDatesOnLeft(),
             TitlePosition = AreMost(heading => PositionOf(heading.First, margin) == TextPosition.Centered)
                 ? TextPosition.Centered
                 : TextPosition.Left,
             TitlesInCapitals = AreMost(heading => heading.Style.IsCapitals),
             TitlesHaveLines = AreMost(heading => heading.Style.HasLine),
-            OrganizationFirst = organizationFirst,
         };
+
+        // The main column can start so far to the right that a name at its start is in the middle of the page.
+        bool IsAtColumnStart(PageText name) => columns.AreTwo
+            && headings.Count(heading => Math.Abs(heading.First.Text.X - name.Text.X) < 3) > 1;
+
+        // A column can have a color of its own behind everything, so only a change of color is a band.
+        bool HasBand(Heading heading) => columns.TextsUnder(heading, headings).FirstOrDefault() is { } under
+            && heading.First.Text.Background != under.Text.Background;
+
+        // The line on top of a box starts further left than the text inside it. A line between sections starts with the text.
+        bool HasBox(Heading heading) => heading.First.Text.LineAboveStart is { } start
+            && start < columns.TextsUnder(heading, headings).Append(heading.First).Min(text => text.Text.X) - LeastBoxSpace;
+
+        bool HasContactBeside(PageText name)
+        {
+            var references = headings.Where(heading => heading.Topic == ExampleTopic.References)
+                .SelectMany(heading => columns.TextsUnder(heading, headings)).ToHashSet();
+            var contacts = texts.Where(text => text.Page == name.Page && text.HasContactDetail && !references.Contains(text)).ToList();
+            return contacts.Count(text => text.Text.X > name.Text.Right || text.Text.Right < name.Text.X) * 2 > contacts.Count;
+        }
+
+        bool HasDatesOnLeft()
+        {
+            var entries = mainHeadings.FindAll(heading => heading.Topic is ExampleTopic.Experience or ExampleTopic.Education)
+                .Select(heading => columns.TextsUnder(heading, headings).ToList())
+                .Where(under => under.Exists(text => text.HasDate)).ToList();
+            return entries.Count(under =>
+            {
+                var date = under.Find(text => text.HasDate)!;
+                return date.Text.Text.Length <= LongestDate
+                    && under.TrueForAll(text => text.HasDate || text.Page != date.Page || text.Text.X > date.Text.X - 3)
+                    && under.Exists(text => text.Row == date.Row && text.Text.X > date.Text.Right);
+            }) * 2 > entries.Count;
+        }
 
         bool AreMost(Predicate<Heading> matches) => mainHeadings.FindAll(matches).Count * 2 > mainHeadings.Count;
     }
@@ -131,6 +177,10 @@ internal static partial class LookFinder
         "times|serif|roman|georgia|garamond|cambria|palatino|baskerville|bookman|book ?antiqua|century|didot|bodoni|caslon|minion|merriweather|playfair|constantia|charter|spectral|crimson|slab|^(pt|noto) ?serif|^lora|^tinos|^cm(r|bx|ti|csc)|^(lm|sf)(roman|rm)",
         RegexOptions.IgnoreCase)]
     private static partial Regex SerifName();
+
+    // Files can name a bold font without saying that it is bold.
+    [GeneratedRegex("bold|black|heavy", RegexOptions.IgnoreCase)]
+    private static partial Regex BoldName();
 
     [GeneratedRegex("sans|gothic", RegexOptions.IgnoreCase)]
     private static partial Regex SansName();

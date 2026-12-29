@@ -5,6 +5,26 @@ namespace ResumeAgad.Tests;
 
 public class ResumeContentTests
 {
+    [Fact]
+    public void Sections_go_in_the_side_column_by_kind_until_the_user_moves_them()
+    {
+        var data = SampleData.Create();
+        var resume = new Resume { Id = "test" };
+        IEnumerable<string> Side(Resume choices) => ResumeContent.From(data, choices).SideIds.Order();
+
+        Assert.Equal(["certs", "skills"], Side(resume));
+        Assert.Equal(["certs", "education"], Side(resume.PutInSideColumn("skills", false).PutInSideColumn("education", true)));
+
+        // A section without a title stays with the one above it.
+        var shared = resume.ReorderSections("education", "certs", "skills") with
+        {
+            SectionTitles = resume.SectionTitles.Add("certs", ""),
+        };
+        Assert.Equal(["skills"], Side(shared));
+        Assert.Equal(["certs", "education", "skills"], Side(shared.PutInSideColumn("education", true)));
+        Assert.Equal(["certs", "skills"], Side(shared.PutInSideColumn("certs", true)));
+    }
+
     private static readonly SavedData Data = SampleData.Create();
     private static readonly Resume Everything = new() { Id = "test" };
 

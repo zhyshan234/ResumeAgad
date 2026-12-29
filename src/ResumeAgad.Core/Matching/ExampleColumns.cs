@@ -23,6 +23,9 @@ internal class ExampleColumns
         int LettersOn(bool isRight) => LettersIn(texts.Where(text => IsRight(text) == isRight && !IsAcross(text)));
     }
 
+    /// <summary>Whether the right column has more text than the left one.</summary>
+    public bool IsRightMain => _isRightMain;
+
     public bool AreTwo => _rightStart < double.PositiveInfinity;
 
     /// <summary>Whether the two columns take up a good part of the height of the text.</summary>
@@ -57,12 +60,13 @@ internal class ExampleColumns
         return two.AreBeside(headings) ? two : one;
     }
 
-    // Centered headings start further right than their column. The longer texts above and below them show where it starts.
+    // Centered headings start further right than their column. The longer texts below the first of them show where it starts. Above
+    // it, the contact details can go across the page.
     private static double StartOfRight(ImmutableList<PageText> texts, ImmutableList<Heading> headings, double firstHeading)
     {
         var onRight = headings.FindAll(heading => heading.First.Text.X >= firstHeading);
         var leftEnds = headings.Except(onRight).Max(heading => heading.First.Text.Right);
-        return texts.Select(text => text.Text)
+        return texts.Where(text => text.Place.CompareTo(onRight[0].First.Place) >= 0).Select(text => text.Text)
             .Where(text => text.X > leftEnds && onRight.Exists(
                 heading => text.X < heading.First.Text.Right && text.Right > heading.First.Text.X))
             .Select(text => text.X).Append(firstHeading).Min();

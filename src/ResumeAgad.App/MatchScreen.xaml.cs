@@ -33,11 +33,7 @@ public partial class MatchScreen : UserControl
         HeadingLookList.ItemsSource = _headingLook;
         foreach (var choice in AllLook)
         {
-            choice.Picked += option =>
-            {
-                _look = option.Choose(_look);
-                ShowPreview();
-            };
+            choice.Picked += option => ChangeLook(option.Choose(_look));
         }
 
         Clear();
@@ -80,6 +76,24 @@ public partial class MatchScreen : UserControl
         // The button does not exist on the screen until it is laid out.
         UpdateLayout();
         ChooseButton.Focus();
+    }
+
+    private void ChangeLook(ResumeLook look)
+    {
+        var addsSide = _look.SideColumn == SideColumn.None && look.SideColumn != SideColumn.None;
+        _look = look;
+
+        // An example with one column does not say what goes in a second one.
+        if (addsSide && _rows.All(row => !row.IsInSide))
+        {
+            foreach (var row in _rows)
+            {
+                row.IsInSide = _data.Sections.Find(section => section.Id == row.Section.SectionId) is { } saved
+                    && Resume.IsUsuallyInSideColumn(saved.Kind);
+            }
+        }
+
+        ShowPreview();
     }
 
     /// <summary>Uses the information as it is now, which can change while an example is open.</summary>
@@ -163,7 +177,9 @@ public partial class MatchScreen : UserControl
         List<string> parts = [$"This is what the app found in {fileName}. Correct anything that looks wrong, then choose Make resume at the end."];
         if (found.HasMorePages)
             parts.Add($"Only the first {ExampleFile.MostPages} pages were read.");
-        if (layout.HasTwoColumns)
+        if (layout.Look.SideColumn != SideColumn.None)
+            parts.Add("The example has two columns, so your resume gets two. Some software that employers use mixes up the text of two columns. To be safe, choose One under Columns.");
+        else if (layout is { HasTwoColumns: true, Look.ContactBesideName: false })
             parts.Add("The example has two columns. Your resume gets one, because software that employers use can mix up the text of two. The sections of the main column come first.");
         if (layout.TextSize < ResumeLook.TextSizes[0])
             parts.Add($"The example's text is very small, at {layout.TextSize} pt. Your resume gets {layout.Look.TextSize} pt, so it is easier to read.");
@@ -206,6 +222,8 @@ public partial class MatchScreen : UserControl
             ResumeLayout.Create(content),
             hasOwn ? "Your information in this layout" : "A made-up person, until you add your own information");
 
+        foreach (var row in _rows)
+            row.ShowSide(_look.SideColumn != SideColumn.None);
         foreach (var (index, row) in _rows.Index())
             row.ShowNote(NoteFor(match, index, content));
 

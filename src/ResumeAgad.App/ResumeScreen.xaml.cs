@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -20,6 +21,7 @@ public partial class ResumeScreen : UserControl
     private readonly ChoiceList _sections;
     private readonly IReadOnlyList<LookChoice> _pageLook = LookChoice.CreateForPage();
     private readonly IReadOnlyList<LookChoice> _headingLook = LookChoice.CreateForHeadings();
+    private readonly ObservableCollection<SideChoice> _side = [];
     private EditSession? _session;
     private string _resumeId = "";
     private TextField? _name;
@@ -33,6 +35,7 @@ public partial class ResumeScreen : UserControl
         SectionList.ItemsSource = _sections;
         PageLookList.ItemsSource = _pageLook;
         HeadingLookList.ItemsSource = _headingLook;
+        SideList.ItemsSource = _side;
         foreach (var choice in AllLook)
             choice.Picked += option => ChangeLook(option.Choose);
     }
@@ -73,7 +76,29 @@ public partial class ResumeScreen : UserControl
 
         foreach (var choice in AllLook)
             choice.Show(resume.Look);
+        ShowSide(all, ResumeContent.WithHidden(data, resume), resume);
         OriginalLookButton.Visibility = resume.Look == new ResumeLook() ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <param name="all">The sections with their saved wording, for the names of those without a title in this resume.</param>
+    private void ShowSide(ResumeContent all, ResumeContent worded, Resume resume)
+    {
+        SideCard.Visibility = resume.Look.SideColumn == SideColumn.None ? Visibility.Collapsed : Visibility.Visible;
+
+        // Sections that the resume hides are not in either column.
+        var sections = all.Sections.Zip(worded.Sections).Where(pair => !resume.HiddenIds.Contains(pair.First.Id)).ToList();
+        if (!sections.Select(pair => pair.First.Id).SequenceEqual(_side.Select(choice => choice.Id)))
+        {
+            _side.Clear();
+            foreach (var (section, _) in sections)
+                _side.Add(new SideChoice(section.Id, (id, isInSide) => Change(own => own.PutInSideColumn(id, isInSide))));
+        }
+
+        foreach (var (choice, (saved, shown)) in _side.Zip(sections))
+        {
+            var name = new[] { shown.Title, saved.Title, "New section" }.First(title => !string.IsNullOrWhiteSpace(title));
+            choice.Show(name, worded.SideIds.Contains(choice.Id));
+        }
     }
 
     /// <summary>Scrolls to what undo or redo renamed, showed, hid, moved, reworded or gave another look.</summary>
@@ -86,7 +111,8 @@ public partial class ResumeScreen : UserControl
         }
 
         var partMenuHadFocus = PartMenu.IsKeyboardFocusWithin;
-        var lookChanged = before.Look != now.Look;
+        var sideChanged = before.InSideColumn != now.InSideColumn;
+        var lookChanged = before.Look != now.Look || sideChanged;
         (lookChanged ? LookTab : ContentTab).IsSelected = true;
         if (partMenuHadFocus)
             ((UIElement)PartMenu.SelectedItem).Focus();
@@ -102,7 +128,10 @@ public partial class ResumeScreen : UserControl
         // The lists do not exist on the screen until they are laid out.
         UpdateLayout();
         if (AllLook.FirstOrDefault(choice => choice.Differs(before, now)) is not { } changed)
+        {
+            SideCard.BringIntoView();
             return;
+        }
 
         var list = _pageLook.Contains(changed) ? PageLookList : HeadingLookList;
         ((FrameworkElement)list.ItemContainerGenerator.ContainerFromItem(changed)).BringIntoView();

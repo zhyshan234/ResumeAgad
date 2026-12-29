@@ -72,6 +72,9 @@ public sealed class LayoutFinderTests : IDisposable
 
     [Theory]
     [InlineData("Work History", ExampleTopic.Experience)]
+    [InlineData("Working Experience", ExampleTopic.Experience)]
+    [InlineData("Language Knowledge", ExampleTopic.Languages)]
+    [InlineData("Computer Knowledge", ExampleTopic.Skills)]
     [InlineData("PROFESSIONAL EXPERIENCE", ExampleTopic.Experience)]
     [InlineData("Professional Background", ExampleTopic.Experience)]
     [InlineData("On-the-Job Training", ExampleTopic.Experience)]
@@ -264,6 +267,30 @@ public sealed class LayoutFinderTests : IDisposable
     }
 
     [Fact]
+    public void Contact_details_across_the_top_do_not_hide_two_columns()
+    {
+        const string text = "Kept the records of a small shop";
+        var layout = FindLayout(PdfFile.Create(
+            Column(150, 750, "ana@example.com, 0900 000 0000, Quezon City, Philippines")
+            + Column(40, 700, "#Profile", text, "#Experience", text, text)
+            + Column(310, 700, "#Education", "Example College", "#Skills", "Excel")));
+
+        Assert.Equal(["Profile", "Experience", "Education", "Skills"], Titles(layout));
+        Assert.Equal(SideColumn.Right, layout.Look.SideColumn);
+    }
+
+    [Fact]
+    public void A_name_at_the_start_of_a_column_on_the_right_is_not_centered()
+    {
+        const string text = "Kept the records of a small shop";
+        var layout = FindLayout(PdfFile.Create(
+            PdfFile.Write("Ana Example", 240, 750, 24, "F2") + Column(40, 700, "#Skills", "Excel", "#Languages", "English")
+            + Column(240, 700, "#Experience", text, text, text, "#Education", text)));
+
+        Assert.Equal((SideColumn.Left, TextPosition.Left), (layout.Look.SideColumn, layout.Look.NamePosition));
+    }
+
+    [Fact]
     public void Two_short_sections_side_by_side_do_not_make_two_columns()
     {
         var layout = FindLayout(PdfFile.Create(
@@ -318,9 +345,13 @@ public sealed class LayoutFinderTests : IDisposable
 
         Assert.Equal(Looks.All[row], layout.Look);
         Assert.Equal(Looks.All[row].TextSize, layout.TextSize);
+
+        // The main column comes first, when there are two.
+        bool IsInSide(Section section) => layout.Look.SideColumn != SideColumn.None && content.SideIds.Contains(section.Id);
         Assert.Equal(
-            content.Sections.Select(section => layout.Look.TitlesInCapitals ? section.Title.ToUpperInvariant() : section.Title),
-            Titles(layout));
+            content.Sections.OrderBy(IsInSide)
+                .Select(section => (layout.Look.TitlesInCapitals ? section.Title.ToUpperInvariant() : section.Title, IsInSide(section))),
+            layout.Sections.Select(section => (section.Title, section.IsInSide)));
     }
 
     [Theory]
@@ -418,5 +449,79 @@ public sealed class LayoutFinderTests : IDisposable
 
         Assert.Equal(["Experience", "Education"], Titles(layout));
         Assert.Equal(HeadingColor.Navy, layout.Look.HeadingColor);
+    }
+
+    // A Word table with a line on top of each section, in two columns.
+    private static string Box(string title, string text) =>
+        WordFile.Write(title, textSettings: """<w:b/><w:color w:val="2A4F86"/>""") + WordFile.Write(text);
+
+    [Fact]
+    public void Boxes_and_a_banner_in_a_word_table_are_found()
+    {
+        const string line = """<w:tblBorders><w:top w:val="single" w:sz="24" w:color="2A4F86"/><w:left w:val="single" w:sz="4" w:color="CCCCCC"/><w:bottom w:val="single" w:sz="4" w:color="CCCCCC"/><w:right w:val="single" w:sz="4" w:color="CCCCCC"/></w:tblBorders>""";
+        const string gap = """<w:p><w:pPr><w:spacing w:before="200"/></w:pPr></w:p>""";
+        string Row(string left, string right) => WordFile.Table([330, 160], line, [left, right]) + gap;
+        var name = WordFile.Write("Ana Sample", """<w:shd w:val="clear" w:fill="2A4F86"/>""", """<w:b/><w:sz w:val="56"/><w:color w:val="FFFFFF"/>""");
+
+        var layout = FindLayout(WordFile.Create(
+            Row(name, WordFile.Write("0900 000 0000") + WordFile.Write("ana@example.com"))
+            + Row(Box("PROFILE", Paragraph + ". " + Paragraph), Box("EDUCATION", "Example College"))
+            + Row(Box("EXPERIENCE", Paragraph + ". " + Paragraph), Box("SKILLS", "Excel and filing"))));
+
+        Assert.Equal((SectionDesign.Boxes, SideColumn.Right), (layout.Look.SectionDesign, layout.Look.SideColumn));
+        Assert.True(layout.Look is { NameHasBanner: true, NameIsLarge: true, ContactBesideName: true });
+        Assert.Equal([false, false, true, true], layout.Sections.Select(section => section.IsInSide));
+    }
+
+    [Fact]
+    public void Lines_between_sections_and_a_colored_column_are_not_a_design()
+    {
+        const string line = "0 0 0 RG 1 w 50 {0} m 550 {0} l S\n";
+        var lines = FindLayout(PdfFile.Create(
+            Column(50, 740, "Ana Sample", "ana@example.com") + string.Format(line, 700) + Column(50, 680, "#Experience", Paragraph)
+            + string.Format(line, 640) + Column(50, 620, "#Education", Paragraph)));
+
+        Assert.Equal(SectionDesign.Open, lines.Look.SectionDesign);
+
+        const string text = "Kept the records of a small shop";
+        var column = FindLayout(PdfFile.Create(
+            "q 0.9 0.93 0.97 rg 30 100 180 660 re f Q\n" + Column(40, 700, "#Skills", "Excel", "#Languages", "English")
+            + Column(250, 700, "#Work", text, text, "#Education", text)));
+
+        Assert.Equal((SectionDesign.Open, SideColumn.Left), (column.Look.SectionDesign, column.Look.SideColumn));
+        Assert.False(column.Look.NameHasBanner);
+    }
+
+    [Fact]
+    public void Dates_on_the_left_can_end_at_the_same_place()
+    {
+        var layout = FindLayout(PdfFile.Create(
+            Column(50, 700, "#Experience") + Column(100, 680, "2024") + Column(200, 680, "Nurse", "Example Hospital")
+            + Column(60, 630, "2020 - 2023") + Column(200, 630, "Assistant", "Example Clinic")
+            + Column(50, 580, "#Skills", Paragraph)));
+
+        Assert.True(layout.Look.DatesOnLeft);
+    }
+
+    [Theory]
+    [InlineData(50, 200, true)]
+    [InlineData(400, 50, false)]
+    public void Dates_beside_the_jobs_are_found(double dates, double jobs, bool isLeft)
+    {
+        var layout = FindLayout(PdfFile.Create(
+            Column(50, 700, "#Experience") + Column(dates, 680, "2020 - 2024") + Column(jobs, 680, "Nurse", "Example Hospital")
+            + Column(50, 620, "#Skills", Paragraph)));
+
+        Assert.Equal(isLeft, layout.Look.DatesOnLeft);
+    }
+
+    [Fact]
+    public void A_heading_on_two_lines_keeps_what_joins_them()
+    {
+        var layout = FindLayout(PdfFile.Create(
+            PdfFile.Write("Achievements &", 50, 700, 14, "F2") + PdfFile.Write("Certifications", 50, 684, 14, "F2")
+            + Column(50, 660, Paragraph, "#Skills", Paragraph)));
+
+        Assert.Equal(["Achievements & Certifications", "Skills"], Titles(layout));
     }
 }

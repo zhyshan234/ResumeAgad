@@ -25,6 +25,15 @@ public static class Looks
         Original with { TitlesInCapitals = false },
         Original with { TitlesHaveLines = false },
         Original with { OrganizationFirst = true },
+        Original with { NameInBold = false },
+        Original with { NameIsLarge = true },
+        Original with { NameHasBanner = true },
+        Original with { ContactBesideName = true, NamePosition = TextPosition.Left },
+        Original with { DatesOnLeft = true },
+        .. Enum.GetValues<SectionDesign>().Select(design => Original with { SectionDesign = design }),
+        .. Enum.GetValues<SideColumn>().Select(side => Original with { SideColumn = side }),
+        BandedColumns,
+        BoxedColumns,
         LeastLikeOriginal,
     ];
 
@@ -39,6 +48,30 @@ public static class Looks
         TitlesInCapitals = false,
         TitlesHaveLines = false,
         OrganizationFirst = true,
+        NameInBold = false,
+        NameIsLarge = true,
+        DatesOnLeft = true,
+    };
+
+    public static ResumeLook BandedColumns => new()
+    {
+        HeadingColor = HeadingColor.Teal,
+        SectionDesign = SectionDesign.Bands,
+        SideColumn = SideColumn.Left,
+        DatesOnLeft = true,
+    };
+
+    public static ResumeLook BoxedColumns => new()
+    {
+        Font = ResumeFont.Sans,
+        HeadingColor = HeadingColor.Navy,
+        NamePosition = TextPosition.Left,
+        NameIsLarge = true,
+        NameHasBanner = true,
+        ContactBesideName = true,
+        SectionDesign = SectionDesign.Boxes,
+        SideColumn = SideColumn.Right,
+        TitlesHaveLines = false,
     };
 
     public static ResumeLook Tightest => new()

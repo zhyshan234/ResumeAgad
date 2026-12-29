@@ -19,11 +19,13 @@ public static class LayoutFinder
         var known = finder.FindKnown();
         var columns = ExampleColumns.Find(texts, known);
         var headings = columns.Order(finder.AddUnusual(known, columns));
+        var hasTwoColumns = columns.FillMuchOfPage(headings);
 
         var sections = headings
             .Select(heading => new ExampleSection(heading.Title, TopicOf(heading, columns.TextsUnder(heading, headings)))
             {
                 OtherTopics = HeadingWords.OtherTopicsOf(heading.Title),
+                IsInSide = hasTwoColumns && columns.IsSide(heading.First),
             })
             .Where(section => section.Topic != ExampleTopic.Contact)
 
@@ -39,9 +41,13 @@ public static class LayoutFinder
         var inMainColumn = headings.RemoveAll(heading => columns.IsSide(heading.First));
         return new LayoutResult.Found(new ExampleLayout(
             sections,
-            LookFinder.Find(texts, headings, inMainColumn, textSize, HasOrganizationFirst()),
+            LookFinder.Find(texts, headings, inMainColumn, columns, textSize) with
+            {
+                OrganizationFirst = HasOrganizationFirst(),
+                SideColumn = !hasTwoColumns ? SideColumn.None : columns.IsRightMain ? SideColumn.Left : SideColumn.Right,
+            },
             textSize,
-            columns.FillMuchOfPage(headings) || HasSideWithoutHeadings(texts, known)));
+            hasTwoColumns || HasSideWithoutHeadings(texts, known)));
 
         // A school can come first even where the job title does, so it only counts when there are no jobs.
         bool HasOrganizationFirst()

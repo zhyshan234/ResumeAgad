@@ -339,6 +339,56 @@ public sealed class DataStoreTests : IDisposable
     }
 
     [Fact]
+    public void Information_saved_by_0_5_opens_with_the_look_it_had()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(_store.FilePath, """
+            {
+              "Version": 5,
+              "Profile": { "Name": "Alex Sample", "Headline": "", "Location": "", "Phone": "", "Email": "", "Links": [] },
+              "Sections": [],
+              "Resumes": [
+                {
+                  "Id": "first", "Name": "Content writer", "JobPosting": "", "ChangedAt": "2026-12-29T10:00:00+08:00",
+                  "HiddenIds": [], "SectionOrder": [], "ItemOrder": {}, "Headline": null, "SectionTitles": {}, "Wording": {},
+                  "Look": {
+                    "Font": "Sans", "TextSize": 11, "LineSpacing": "Tight", "Margins": "Narrow", "HeadingColor": "Navy", "PaperSize": "Letter",
+                    "NamePosition": "Left", "NameInCapitals": false, "TitlePosition": "Centered", "TitlesInCapitals": false,
+                    "TitlesHaveLines": false, "OrganizationFirst": true
+                  }
+                }
+              ],
+              "LastUsedResumeId": "first"
+            }
+            """);
+
+        var resume = Assert.IsType<LoadResult.Loaded>(_store.Load()).Data.LastUsedResume;
+
+        Assert.Equal(
+            Looks.LeastLikeOriginal with
+            {
+                TextSize = 11,
+                LineSpacing = LineSpacing.Tight,
+                Margins = Margins.Narrow,
+                HeadingColor = HeadingColor.Navy,
+                NameInBold = true,
+                NameIsLarge = false,
+                DatesOnLeft = false,
+            },
+            resume.Look);
+        Assert.Empty(resume.InSideColumn);
+    }
+
+    [Fact]
+    public void The_columns_are_the_same_after_saving()
+    {
+        var resume = new Resume { Id = "first" }.PutInSideColumn("skills", false).PutInSideColumn("education", true);
+        _store.Save(new SavedData { Resumes = [resume] });
+
+        Assert.Equal(resume.InSideColumn, Assert.IsType<LoadResult.Loaded>(_store.Load()).Data.Resumes[0].InSideColumn);
+    }
+
+    [Fact]
     public void Every_look_is_the_same_after_saving()
     {
         var resumes = Looks.All.Select((look, row) => new Resume { Id = $"{row}", Look = look });

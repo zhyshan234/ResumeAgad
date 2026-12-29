@@ -10,18 +10,32 @@ public partial class ResumeLayout
     private const double SideGap = 14;
     private const double RuleThickness = 0.8;
 
+    /// <summary>The size of the name, times the text size.</summary>
+    public const double UsualName = 1.62;
+
+    /// <inheritdoc cref="UsualName"/>
+    public const double LargeName = 2.7;
+
+    // The part of the width that the side column gets.
+    private const double SidePart = 0.34;
+
+    // Dates in a column of their own go on two lines when they would take up more of the width than this.
+    private const double WidestDates = 0.27;
+
     private const string Ink = "#111827";
+    private const string White = "#ffffff";
+    private const string BoxLine = "#cfd3da";
     private const string Bullet = "•";
 
     private readonly ResumeLook _look;
     private readonly double _pageWidth;
     private readonly double _pageHeight;
     private readonly double _margin;
-    private readonly double _contentWidth;
     private readonly double _textSize;
     private readonly double _lineSpacing;
     private readonly string _headingColor;
     private readonly string _linkColor;
+    private readonly string _bandColor;
 
     private readonly TextStyle _plain;
     private readonly TextStyle _bold;
@@ -30,22 +44,41 @@ public partial class ResumeLayout
     private readonly TextStyle _headlineStyle;
     private readonly TextStyle _sectionTitleStyle;
 
+    // Where the text goes: everything between the margins, or a part of it, such as a column.
+    private double _left;
+    private double _contentWidth;
+
+    // How far entries start to the right of their dates. It is 0 when dates are at the right side.
+    private double _datesWidth;
+
+    // Whether the dates were already placed to the left of this part.
+    private bool _isBesideDates;
+
+    // Whether this is the side column, which has no room for dates beside a title.
+    private bool _isNarrow;
+
     private ResumeLayout(ResumeLook look)
     {
         _look = look;
         (_pageWidth, _pageHeight) = PageSizeOf(look);
         _margin = MarginOf(look);
+        _left = _margin;
         _contentWidth = _pageWidth - 2 * _margin;
         _textSize = look.TextSize;
         _lineSpacing = LineSpacingOf(look);
         _headingColor = HeadingColorOf(look);
+        _bandColor = BandColorOf(look);
         _linkColor = look.HeadingColor == HeadingColor.Black ? "#1d4ed8" : _headingColor;
 
         _plain = new(look.Font, FontFace.Regular, _textSize, Ink);
         _bold = _plain with { Face = FontFace.Bold };
         _italic = _plain with { Face = FontFace.Italic };
-        _nameStyle = _bold with { Size = _textSize * 1.62 };
-        _headlineStyle = _bold with { Size = _textSize * 1.1 };
+        _nameStyle = (look.NameInBold ? _bold : _plain) with
+        {
+            Size = _textSize * (look.NameIsLarge ? LargeName : UsualName),
+            Color = look.NameHasBanner ? White : Ink,
+        };
+        _headlineStyle = _bold with { Size = _textSize * 1.1, Color = _nameStyle.Color };
         _sectionTitleStyle = _bold with { Size = _textSize * 1.08, Color = _headingColor };
     }
 
@@ -66,6 +99,13 @@ public partial class ResumeLayout
         _ => 42,
     };
 
+    /// <summary>The space between the text and each side of the page. In a frame, the text starts further in.</summary>
+    public static double TextMarginOf(ResumeLook look) =>
+        MarginOf(look) + (look.SectionDesign == SectionDesign.Open ? 0 : InsetOf(look));
+
+    // The space between text and the sides of the bar or frame that it is in.
+    private static double InsetOf(ResumeLook look) => look.TextSize * 1.4;
+
     /// <summary>The distance between lines, times the text size.</summary>
     public static double LineSpacingOf(ResumeLook look) => look.LineSpacing switch
     {
@@ -83,17 +123,164 @@ public partial class ResumeLayout
         _ => Ink,
     };
 
-    private PageLayout LayOut(ResumeContent content) =>
-        PageBreaker.Break([.. HeaderRows(content.Profile), .. content.Sections.SelectMany(SectionRows)], _pageWidth, _pageHeight, _margin);
+    /// <summary>The color behind section titles and contact details.</summary>
+    public static string BandColorOf(ResumeLook look) => look.HeadingColor switch
+    {
+        HeadingColor.Navy => "#ebf0f9",
+        HeadingColor.Maroon => "#f8ecef",
+        HeadingColor.Teal => "#e7f2f3",
+        _ => "#eff0f2",
+    };
 
-    private IEnumerable<Row> HeaderRows(Profile profile) =>
+    private bool HasBands => _look.SectionDesign == SectionDesign.Bands;
+
+    private double Inset => InsetOf(_look);
+
+    private double SpaceAboveTitles => _textSize * 0.8;
+
+    private double SpaceBetweenEntries => _textSize * 0.45;
+
+    private PageLayout LayOut(ResumeContent content)
+    {
+        var frame = HasBands ? FrameAround() : null;
+        List<Row> header = [.. HeaderRows(content.Profile).Select(row => row with { Frame = frame })];
+        if (_look.SideColumn != SideColumn.None && LayOutColumns(content, header) is { } columns)
+            return columns;
+
+        List<Row> rows = [.. header, .. SectionRows(content.Sections, frame, datesOnLeft: _look.DatesOnLeft)];
+        return Join([Break(rows, _margin)]);
+    }
+
+    /// <summary>Both columns, or null when one of them would be empty. A single column can use the whole width.</summary>
+    private PageLayout? LayOutColumns(ResumeContent content, List<Row> header)
+    {
+        var (main, side) = Columns();
+        var mainRows = main.SectionRows(
+            content.Sections.RemoveAll(IsInSide), HasBands ? main.FrameAround() : null, datesOnLeft: _look.DatesOnLeft);
+        var sideRows = side.SectionRows(content.Sections.FindAll(IsInSide), HasBands ? side.FrameAround() : null, datesOnLeft: false);
+        if (mainRows.Count == 0 || sideRows.Count == 0)
+            return null;
+
+        // Contact details can be so long that the header needs more than one page.
+        var top = Break(header, _margin);
+        if (top.Count > 1)
+            return null;
+
+        var start = header.Count == 0 ? _margin : top[0].Bottom + (HasBands ? 0 : SpaceAboveTitles);
+        return Join([top, Break(mainRows, start), Break(sideRows, start)]);
+
+        bool IsInSide(Section section) => content.SideIds.Contains(section.Id);
+    }
+
+    private ImmutableList<ColumnPart> Break(IReadOnlyList<Row> rows, double start) => PageBreaker.Break(rows, _pageHeight, _margin, start);
+
+    private PageLayout Join(IReadOnlyList<ImmutableList<ColumnPart>> columns) =>
+        PageBreaker.Join(columns, _pageWidth, _pageHeight, _margin, endTogether: HasBands);
+
+    /// <summary>The same look in a part of the page.</summary>
+    private ResumeLayout Within(double left, double width) => new(_look) { _left = left, _contentWidth = width, _isNarrow = _isNarrow };
+
+    private ResumeLayout WithInset() => Within(_left + Inset, _contentWidth - 2 * Inset);
+
+    private (ResumeLayout Main, ResumeLayout Side) Columns()
+    {
+        var gap = _look.SectionDesign switch
+        {
+            SectionDesign.Bands => 0,
+            SectionDesign.Boxes => _textSize,
+            _ => _textSize * 2.2,
+        };
+        var side = (_contentWidth - gap) * SidePart;
+        var main = _contentWidth - gap - side;
+        var isLeft = _look.SideColumn == SideColumn.Left;
+        var narrow = Within(isLeft ? _left : _left + main + gap, side);
+        narrow._isNarrow = true;
+        return (Within(isLeft ? _left + side + gap : _left, main), narrow);
+    }
+
+    private Frame FrameAround() => HasBands
+        ? new Frame(_left, _contentWidth, _headingColor, _headingColor, isAlwaysThickOnTop: false)
+        : new Frame(_left, _contentWidth, BoxLine, _headingColor, isAlwaysThickOnTop: true);
+
+    private List<Row> HeaderRows(Profile profile)
+    {
+        var name = NameRows(profile);
+        var hasContacts = ContactsOf(profile).Count > 0;
+        var nameColor = _look.NameHasBanner ? _headingColor : null;
+
+        // Without a banner or a frame there is nothing to keep a distance from.
+        var isPlain = !_look.NameHasBanner && !HasBands;
+        var contactColor = isPlain ? null : _bandColor;
+
+        if (_look.ContactBesideName && hasContacts && name.Count > 0)
+        {
+            var (main, side) = Columns();
+            var space = isPlain ? 0 : Inset;
+            var height = Math.Max(NameBar(0).Height, ContactBar(0).Height);
+            var (nameBar, contactBar) = (NameBar(height), ContactBar(height));
+            return
+            [
+                nameBar with
+                {
+                    Texts = nameBar.Texts.AddRange(contactBar.Texts),
+                    Rules = nameBar.Rules.AddRange(contactBar.Rules),
+                },
+            ];
+
+            Row NameBar(double height) => main.Bar(part => part.NameRows(profile), space, nameColor, height);
+            Row ContactBar(double height) => side.Bar(part => part.ContactLines(profile), space, contactColor, height);
+        }
+
+        if (isPlain)
+            return [.. name, .. ContactRows(profile)];
+
+        List<Row> rows = [];
+        if (name.Count > 0)
+            rows.Add(Bar(part => part.NameRows(profile), Inset, nameColor));
+        if (hasContacts)
+        {
+            var bar = Bar(part => part.ContactRows(profile), _textSize * 0.5, contactColor);
+            rows.Add(HasBands ? bar with { Rules = bar.Rules.Add(FullRule(0)) } : bar);
+        }
+
+        return rows;
+    }
+
+    /// <summary>Joins rows into one, with space around them and a color behind them.</summary>
+    /// <param name="space">The space above and below. If it is not 0, there is space at the sides too.</param>
+    /// <param name="leastHeight">The rows are in the middle when they need less than this.</param>
+    private Row Bar(Func<ResumeLayout, List<Row>> rowsIn, double space, string? color, double leastHeight = 0)
+    {
+        var rows = rowsIn(space > 0 ? WithInset() : this);
+        var needed = rows.Sum(row => row.Height) + rows.Skip(1).Sum(row => row.SpaceBefore);
+        var height = Math.Max(needed + 2 * space, leastHeight);
+        var y = (height - needed) / 2;
+        List<PlacedText> texts = [];
+        foreach (var (index, row) in rows.Index())
+        {
+            y += index == 0 ? 0 : row.SpaceBefore;
+            texts.AddRange(row.Texts.Select(text => text with { Y = text.Y + y }));
+            y += row.Height;
+        }
+
+        return new Row(height)
+        {
+            Texts = [.. texts],
+            Rules = color is null ? [] : [new PlacedRule(_left, 0, _contentWidth, height, color)],
+        };
+    }
+
+    private PlacedRule FullRule(double y) => new(_left, y, _contentWidth, RuleThickness, _headingColor);
+
+    private List<Row> NameRows(Profile profile) =>
     [
-        .. Paragraph([new TextRun(Capitals(profile.Name, _look.NameInCapitals), _nameStyle)], position: _look.NamePosition),
+        .. Paragraph(
+            [new TextRun(Capitals(profile.Name, _look.NameInCapitals), _nameStyle)],
+            lineSpacing: _look.NameIsLarge ? 1.15 : null, position: _look.NamePosition),
         .. Paragraph([new TextRun(profile.Headline, _headlineStyle)], position: _look.NamePosition),
-        .. ContactRows(profile),
     ];
 
-    private IEnumerable<Row> ContactRows(Profile profile)
+    private List<TextRun> ContactsOf(Profile profile)
     {
         TextRun[] contacts =
         [
@@ -102,61 +289,155 @@ public partial class ResumeLayout
             new(profile.Email, LinkTo("mailto:" + ResumeFonts.RemoveInvisible(profile.Email).Trim())),
             .. profile.Links.Select(link => WebLink(link.Url)),
         ];
+        return [.. contacts.Where(contact => !string.IsNullOrWhiteSpace(contact.Text))];
+    }
 
+    private List<Row> ContactRows(Profile profile)
+    {
         var separator = new TextRun(Bullet, _plain);
-        var runs = contacts
-            .Where(contact => !string.IsNullOrWhiteSpace(contact.Text))
-            .SelectMany(contact => new[] { separator, contact })
-            .Skip(1);
+        var runs = ContactsOf(profile).SelectMany(contact => new[] { separator, contact }).Skip(1);
 
         var lines = LineBreaker.Break(runs, _contentWidth).Select(WithoutLooseSeparators).Where(line => line.Count > 0);
         return SpaceAbove(1, [.. lines.Select(line => TextRow(line, StartOf(line, _look.NamePosition), _lineSpacing))]);
     }
 
-    private IEnumerable<Row> SectionRows(Section section)
+    private List<Row> ContactLines(Profile profile) => [.. ContactsOf(profile).SelectMany(contact => Paragraph([contact]))];
+
+    private List<Row> SectionRows(ImmutableList<Section> sections, Frame? frame, bool datesOnLeft)
     {
-        List<Row> rows =
+        var part = _look.SectionDesign == SectionDesign.Open ? this : WithInset();
+        if (datesOnLeft)
+            part._datesWidth = part.WidthForDates(sections);
+
+        List<Row> rows = [];
+        foreach (var section in sections)
+        {
+            // Entries that are still blank should not leave a title with nothing under it.
+            var under = part.RowsUnderTitle(section);
+            if (under.Count > 0)
+                AddSection(section.Title, under);
+        }
+
+        return rows;
+
+        void AddSection(string title, List<Row> under)
+        {
+            var titleRows = part.TitleRows(title);
+            var space = SpaceAboveTitles;
+            switch (_look.SectionDesign)
+            {
+                case SectionDesign.Bands when titleRows.Count > 0:
+                    var band = Bar(inside => inside.TitleRows(title), _textSize * 0.3, _bandColor);
+                    band = band with
+                    {
+                        Rules = band.Rules.Add(FullRule(0)).Add(FullRule(band.Height - RuleThickness)),
+                        KeepWithNext = true,
+                        Frame = frame,
+                        SpaceBefore = rows.Count == 0 ? 0 : space,
+                    };
+                    rows.AddRange([band, .. InFrame(SpaceAbove(space, under))]);
+                    break;
+
+                case SectionDesign.Boxes when titleRows.Count > 0 || rows.Count == 0:
+                    frame = FrameAround();
+                    rows.AddRange(InFrame(SpaceAbove(rows.Count == 0 ? 2 * space : 3 * space, [.. titleRows, .. _look.TitlesHaveLines ? under : SpaceAbove(_textSize * 0.25, under)])));
+                    break;
+
+                case SectionDesign.Open when titleRows.Count > 0:
+                    rows.AddRange([.. SpaceAbove(space, titleRows), .. under]);
+                    break;
+
+                // A section without a title goes on with the one above. It still gets the space that separates them.
+                case SectionDesign.Open:
+                    rows.AddRange([new Row(0) { SpaceBefore = space, KeepWithNext = true }, .. under]);
+                    break;
+
+                default:
+                    rows.AddRange(InFrame(SpaceAbove(rows.Count == 0 ? space : SpaceBetweenEntries, under)));
+                    break;
+            }
+        }
+
+        IEnumerable<Row> InFrame(List<Row> framed) => framed.Select(row => row with { Frame = frame, FramePadding = SpaceAboveTitles });
+    }
+
+    private List<Row> RowsUnderTitle(Section section)
+    {
+        var hasDates = _datesWidth > 0 && section.Entries.Exists(entry => !string.IsNullOrWhiteSpace(entry.Dates));
+        return
         [
             .. section.Kind switch
             {
                 SectionKind.Text => Paragraph([new TextRun(section.Text, _plain)]),
                 SectionKind.Skills => section.Entries.SelectMany(SkillRows),
-                _ => section.Entries.SelectMany((entry, index) =>
-                    SpaceAbove(index == 0 ? 0 : _textSize * 0.45, EntryRows(entry, section.Kind))),
+                _ => section.Entries.SelectMany((entry, index) => SpaceAbove(
+                    index == 0 ? 0 : SpaceBetweenEntries,
+                    hasDates ? RowsBesideDates(entry, section.Kind) : EntryRows(entry, section.Kind))),
             },
         ];
-
-        // Entries that are still blank should not leave a title with nothing under it.
-        return rows.Count == 0 ? [] : [.. SectionTitleRows(section.Title), .. rows];
     }
 
-    private IEnumerable<Row> SectionTitleRows(string title)
+    /// <summary>The title, or nothing if it is blank.</summary>
+    private List<Row> TitleRows(string title)
     {
-        var spaceAbove = _textSize * 0.8;
         var rows = Paragraph(
             [new TextRun(Capitals(title, _look.TitlesInCapitals), _sectionTitleStyle)], lineSpacing: 1.35, position: _look.TitlePosition);
 
-        // A section without a title still gets the space that separates it from the one above.
-        if (rows.Count == 0)
-            return [new Row(0) { SpaceBefore = spaceAbove, KeepWithNext = true }];
-
-        if (_look.TitlesHaveLines)
+        // Bands have their own lines.
+        if (rows.Count > 0 && _look.TitlesHaveLines && !HasBands)
         {
             var last = rows[^1];
             rows[^1] = last with
             {
                 Height = last.Height + 4,
-                Rules = [new PlacedRule(_margin, last.Height, _contentWidth, RuleThickness, _headingColor)],
+                Rules = [FullRule(last.Height)],
             };
         }
 
-        return SpaceAbove(spaceAbove, KeepTogether(rows, withNext: true));
+        return KeepTogether(rows, withNext: true);
     }
 
     private IEnumerable<Row> SkillRows(Entry group)
     {
         var name = string.IsNullOrWhiteSpace(group.Title) ? "" : group.Title.Trim() + ":";
         return SpaceAbove(1, Paragraph([new TextRun(name, _bold), new TextRun(group.Text, _plain)]));
+    }
+
+    private double WidthForDates(ImmutableList<Section> sections)
+    {
+        var widest = sections.SelectMany(section => section.Entries)
+            .SelectMany(entry => LineBreaker.Break([new TextRun(entry.Dates, _plain)], _contentWidth))
+            .Select(LineBreaker.WidthOf).DefaultIfEmpty().Max();
+        return widest == 0 ? 0 : Math.Min(widest, _contentWidth * WidestDates) + SideGap;
+    }
+
+    private List<Row> RowsBesideDates(Entry entry, SectionKind kind)
+    {
+        var part = Within(_left + _datesWidth, _contentWidth - _datesWidth);
+        part._isBesideDates = true;
+        var rows = part.EntryRows(entry with { Dates = "" }, kind);
+        var dates = LineBreaker.Break([new TextRun(entry.Dates, _plain with { Color = _headingColor })], _datesWidth - SideGap);
+        if (dates.Count == 0)
+            return rows;
+
+        if (rows.Count == 0)
+            rows.Add(new Row(0));
+
+        // All of the dates go with the first row, so they are read together and before the job.
+        var lineHeight = _textSize * _lineSpacing;
+        rows[0] = rows[0] with
+        {
+            Texts = [
+                .. dates.SelectMany((line, index) => Place(line, _left, lineHeight)
+                    .Select(text => text with { Y = text.Y + index * lineHeight })),
+                .. rows[0].Texts,
+            ],
+        };
+
+        var missing = dates.Count * lineHeight - rows.Sum(row => row.Height);
+        if (missing > 0)
+            rows[^1] = rows[^1] with { Height = rows[^1].Height + missing };
+        return rows;
     }
 
     private List<Row> EntryRows(Entry entry, SectionKind kind)
@@ -181,20 +462,37 @@ public partial class ResumeLayout
         if (organizationFirst && hasPlace)
             (firstRight, secondRight) = (secondRight, firstRight);
 
-        TextRun[] top = string.IsNullOrWhiteSpace(entry.Tools)
+        List<TextRun> top = string.IsNullOrWhiteSpace(entry.Tools)
             ? [new TextRun(first, _bold)]
             : [new TextRun(first, _bold), new TextRun("|", _plain), new TextRun(entry.Tools, _italic)];
+        List<TextRun> below = [new TextRun(second, _italic)];
+
+        // With the dates on the left, the location goes right after the employer.
+        if (_isBesideDates && hasPlace)
+        {
+            var line = organizationFirst ? top : below;
+            line.AddRange(string.IsNullOrWhiteSpace(entry.Organization) ? [place] : [new TextRun("|", _plain), place]);
+            (firstRight, secondRight) = (link, new TextRun("", _plain));
+        }
+
+        if (_isNarrow)
+        {
+            var separator = new TextRun(hasDates && hasPlace ? "|" : "", _plain);
+            return WithPoints([.. Paragraph(top), .. Paragraph(below), .. Paragraph([place, separator, dates]), .. Paragraph([link])]);
+        }
 
         List<Row> heading =
         [
             .. TwoSided(top, firstRight),
-            .. TwoSided([new TextRun(second, _italic)], secondRight),
+            .. TwoSided(below, secondRight),
             .. hasDates && hasPlace ? Paragraph([link]) : [],
         ];
 
-        return
+        return WithPoints(heading);
+
+        List<Row> WithPoints(List<Row> above) =>
         [
-            .. KeepTogether(heading, withNext: points.Count > 0),
+            .. KeepTogether(above, withNext: points.Count > 0),
             .. points.SelectMany((point, index) => SpaceAbove(index == 0 ? 2.5 : 1.2, PointRows(point))),
         ];
     }
@@ -202,7 +500,7 @@ public partial class ResumeLayout
     private List<Row> PointRows(Point point)
     {
         var rows = Paragraph([new TextRun(point.Text, _plain)], PointIndent);
-        var bullet = Place([new Word(Bullet, _plain)], _margin + BulletIndent, rows[0].Height);
+        var bullet = Place([new Word(Bullet, _plain)], _left + BulletIndent, rows[0].Height);
         rows[0] = rows[0] with { Texts = rows[0].Texts.InsertRange(0, bullet) };
         return KeepTogether(rows, withNext: false);
     }
@@ -223,7 +521,7 @@ public partial class ResumeLayout
         if (rows.Count == 0)
             rows.Add(new Row(_textSize * _lineSpacing));
 
-        var placed = Place(rightLines[0], _margin + _contentWidth - rightWidth, rows[0].Height);
+        var placed = Place(rightLines[0], _left + _contentWidth - rightWidth, rows[0].Height);
         rows[0] = rows[0] with { Texts = rows[0].Texts.AddRange(placed) };
         return rows;
     }
@@ -235,7 +533,7 @@ public partial class ResumeLayout
             .Select(line => TextRow(line, StartOf(line, position) + indent, lineSpacing ?? _lineSpacing))];
 
     private double StartOf(List<Word> line, TextPosition position) =>
-        position == TextPosition.Centered ? (_pageWidth - LineBreaker.WidthOf(line)) / 2 : _margin;
+        position == TextPosition.Centered ? _left + (_contentWidth - LineBreaker.WidthOf(line)) / 2 : _left;
 
     private static string Capitals(string text, bool inCapitals) => inCapitals ? text.ToUpperInvariant() : text;
 

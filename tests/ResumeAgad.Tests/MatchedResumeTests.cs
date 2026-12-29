@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ResumeAgad.Core;
 using ResumeAgad.Core.Matching;
 using ResumeAgad.Core.Storage;
@@ -130,6 +131,23 @@ public sealed class MatchedResumeTests : IDisposable
     }
 
     [Fact]
+    public void It_has_the_columns_of_the_example()
+    {
+        var match = Match(new("Jobs", "experience"), new("Skills", "skills"), new("Studies", "education") { IsInSide = true }, new("Languages", null) { IsInSide = true })
+            with { Look = Looks.BoxedColumns };
+
+        var made = Make(match);
+        FillIn(_session.Data.Sections[^1].Id);
+
+        Assert.Equivalent(new[] { "education", _session.Data.Sections[^1].Id }, Shown(made).SideIds, strict: true);
+
+        // With one column, the sections go where they usually do if the user adds the other one.
+        var one = Make(match with { Look = new ResumeLook() });
+        Assert.Empty(one.InSideColumn);
+        Assert.Contains("skills", Shown(one).SideIds);
+    }
+
+    [Fact]
     public void Each_new_section_has_its_own_id()
     {
         Make(Match(new("Languages", null), new("Interests", null)));
@@ -225,7 +243,8 @@ public sealed class MatchedResumeTests : IDisposable
         Make(LayoutMatch.From(found, _session.Data));
         Assert.True(_session.TrySave());
 
-        var saved = File.ReadAllText(_store.FilePath);
+        // A random ID can have a year of the example in it.
+        var saved = Regex.Replace(File.ReadAllText(_store.FilePath), "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "");
         Assert.All(headings, heading => Assert.Contains($"\"{heading}\"", saved));
         Assert.All(
             others.SelectMany(text => text.Split(' ')).Append("Robin").Where(IsOnlyInExample),
