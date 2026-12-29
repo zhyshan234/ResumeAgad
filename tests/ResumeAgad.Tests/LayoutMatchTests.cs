@@ -52,6 +52,56 @@ public class LayoutMatchTests
         Assert.Equal(["own", "experience", "quests"], Ids(match));
     }
 
+    private static readonly ExampleSection EducationAndCertifications =
+        new("EDUCATION & CERTIFICATIONS", ExampleTopic.Education) { OtherTopics = [ExampleTopic.Certificates] };
+
+    private static LayoutMatch MatchJoined(SavedData data, params ExampleSection[] others) =>
+        LayoutMatch.From(new ExampleLayout([EducationAndCertifications, .. others], new ResumeLook(), 11, HasTwoColumns: false), data);
+
+    private static IEnumerable<(string Id, string Title)> Shown(LayoutMatch match, SavedData data) =>
+        match.ContentFrom(data).Sections.Select(section => (section.Id, section.Title));
+
+    [Fact]
+    public void A_heading_that_joins_two_topics_holds_both_saved_sections()
+    {
+        var match = MatchJoined(Data, new ExampleSection("Skills", ExampleTopic.Skills));
+
+        Assert.Equal(["education", "certs", "skills"], Ids(match));
+        Assert.Equal(
+            [("education", "Education & Certifications"), ("certs", ""), ("skills", "Skills")], Shown(match, Data));
+    }
+
+    [Fact]
+    public void A_joined_heading_leaves_a_saved_section_to_a_heading_of_its_own()
+    {
+        Assert.Equal(["education", "certs"], Ids(MatchJoined(Data, new ExampleSection("Awards", ExampleTopic.Certificates))));
+
+        // Nothing is made up for a topic without a saved section.
+        Assert.Equal(["education"], Ids(MatchJoined(Data.DeleteSection("certs"))));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_joined_heading_stays_when_its_first_section_does_not_show(bool isEmpty)
+    {
+        var data = isEmpty ? Data.ChangeSection("education", section => section with { Entries = [] }) : Data;
+        var match = Change(MatchJoined(data), 0, section => section with { IsUsed = isEmpty });
+
+        Assert.Equal([("certs", "Education & Certifications")], Shown(match, data));
+    }
+
+    [Fact]
+    public void Saved_sections_without_a_heading_are_listed()
+    {
+        var data = Data
+            .ChangeSection("projects", section => section with { IsOn = false })
+            .AddSection(new Section { Id = "empty", Kind = SectionKind.Custom, Title = "Empty" });
+        var match = Change(MatchJoined(data, new ExampleSection("Skills", ExampleTopic.Skills)), 2, section => section with { IsUsed = false });
+
+        Assert.Equal(["summary", "experience", "skills"], match.LeftOut(data).Select(section => section.Id));
+    }
+
     [Theory]
     [InlineData("WORK EXPERIENCE", "Work Experience")]
     [InlineData("HONORS AND AWARDS", "Honors and Awards")]

@@ -81,6 +81,7 @@
                                 <TextBlock Text="Untick what your resume should not have. You can change the headings and what goes under them."
                                            Style="{StaticResource SoftText}" Margin="0,4,0,0" />
                                 <ItemsControl x:Name="SectionList" Focusable="False" />
+                                <TextBlock x:Name="LeftOutText" Style="{StaticResource SoftText}" Margin="0,8,0,6" Visibility="Collapsed" />
                             </StackPanel>
                         </Border>
 

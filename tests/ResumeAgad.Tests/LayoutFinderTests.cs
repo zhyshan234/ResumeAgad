@@ -106,6 +106,15 @@ public sealed class LayoutFinderTests : IDisposable
         Assert.Equal(expected, FindSection(heading)?.Topic);
 
     [Theory]
+    [InlineData("Education & Certifications", ExampleTopic.Certificates)]
+    [InlineData("Skills, Languages and Interests", ExampleTopic.Languages, ExampleTopic.Interests)]
+    [InlineData("Certifications and Awards")]
+    [InlineData("Volunteer Experience")]
+    [InlineData("Education")]
+    public void Headings_can_join_topics(string heading, params ExampleTopic[] others) =>
+        Assert.Equal(others, FindSection(heading)?.OtherTopics);
+
+    [Theory]
     [InlineData("SKILLS:", "SKILLS")]
     [InlineData("II. Education", "Education")]
     [InlineData("Education - continued", "Education")]
@@ -252,6 +261,17 @@ public sealed class LayoutFinderTests : IDisposable
 
         Assert.Equal(["Summary", "Experience", "Education", "Awards", "Skills", "Interests", "References"], Titles(layout));
         Assert.True(layout.HasTwoColumns);
+    }
+
+    [Fact]
+    public void Two_short_sections_side_by_side_do_not_make_two_columns()
+    {
+        var layout = FindLayout(PdfFile.Create(
+            Column(50, 750, "#Summary", Paragraph, "#Experience", Paragraph, Paragraph, Paragraph, Paragraph, "#Education", Paragraph)
+            + Column(50, 560, "#Languages", "English") + Column(350, 560, "#References", "On request")));
+
+        Assert.Equal(["Summary", "Experience", "Education", "Languages", "References"], Titles(layout));
+        Assert.False(layout.HasTwoColumns);
     }
 
     [Fact]

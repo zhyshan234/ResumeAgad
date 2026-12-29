@@ -30,13 +30,33 @@ public partial record LayoutMatch(ImmutableList<MatchedSection> Sections, Resume
             }
         }
 
-        return new LayoutMatch([.. layout.Sections.Select((section, index) => new MatchedSection(ToTitleCase(section.Title), ids[index]))], layout.Look);
+        var sections = ImmutableList.CreateBuilder<MatchedSection>();
+        foreach (var (index, example) in layout.Sections.Index())
+        {
+            sections.Add(new MatchedSection(ToTitleCase(example.Title), ids[index]));
+
+            // A heading such as Education & Certifications has room for two saved sections.
+            foreach (var topic in example.OtherTopics.Select(topic => new ExampleSection("", topic)))
+            {
+                if ((free.Find(section => HaveSameTopic(topic, section)) ?? free.Find(section => HasKindOfTopic(topic, section))) is { } found)
+                {
+                    sections.Add(new MatchedSection("", found.Id) { SharesHeading = true });
+                    free.Remove(found);
+                }
+            }
+        }
+
+        return new LayoutMatch(sections.ToImmutable(), layout.Look);
     }
 
     /// <summary>Whether another heading above this one already uses the same saved section. A resume can show a section only once.</summary>
     public bool IsRepeated(int index) =>
         Sections[index] is { IsUsed: true, SectionId: { } id }
         && Sections.Take(index).Any(section => section.IsUsed && section.SectionId == id);
+
+    /// <summary>The saved sections with something in them that no heading uses, so the resume leaves them out.</summary>
+    public ImmutableList<Section> LeftOut(SavedData data) => data.Sections.FindAll(section =>
+        section.IsOn && HasContent(section) && !Sections.Exists(heading => heading.IsUsed && heading.SectionId == section.Id));
 
     /// <summary>
     /// Adds a resume that follows the example. It hides saved sections that no heading uses. Headings without a saved section
@@ -49,7 +69,7 @@ public partial record LayoutMatch(ImmutableList<MatchedSection> Sections, Resume
         var used = Sections
             .Where((heading, index) => heading.IsUsed && !IsRepeated(index))
             .Select((heading, index) => (
-                heading.Title,
+                Title: TitleOf(heading, data),
                 Section: data.Sections.Find(section => section.Id == heading.SectionId)
                     ?? new Section { Id = $"{id}-{index + 1}", Kind = SectionKind.Custom, Title = heading.Title }))
             .ToImmutableList();
@@ -88,6 +108,23 @@ public partial record LayoutMatch(ImmutableList<MatchedSection> Sections, Resume
         var made = AddResume(data, id, "", default, copyOf);
         return ResumeContent.From(made, made.FindResume(id)!);
     }
+
+    // A section that shares a heading gets it when nothing else would show it.
+    private string TitleOf(MatchedSection heading, SavedData data)
+    {
+        if (!heading.SharesHeading || heading.Title != "" || !HasContentIn(heading))
+            return heading.Title;
+
+        var index = Sections.IndexOf(heading);
+        var first = Sections.FindLastIndex(index, above => !above.SharesHeading);
+        return first < 0 || Sections.GetRange(first, index - first).Exists(above => above.IsUsed && HasContentIn(above))
+            ? ""
+            : Sections[first].Title;
+
+        bool HasContentIn(MatchedSection match) => data.Sections.Find(section => section.Id == match.SectionId) is { } saved && HasContent(saved);
+    }
+
+    private static bool HasContent(Section section) => !string.IsNullOrWhiteSpace(section.Text) || !section.Entries.IsEmpty;
 
     private static bool HaveSameTitle(ExampleSection example, Section section) =>
         example.Title != "" && string.Equals(example.Title, section.Title.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -130,4 +167,7 @@ public record MatchedSection(string Title, string? SectionId)
 {
     /// <summary>False when the user leaves the heading out.</summary>
     public bool IsUsed { get; init; } = true;
+
+    /// <summary>Whether it goes under the heading above, as certificates do in Education and Certifications.</summary>
+    public bool SharesHeading { get; init; }
 }

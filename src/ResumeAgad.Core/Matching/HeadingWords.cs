@@ -50,10 +50,7 @@ internal static partial class HeadingWords
     public static ExampleTopic? TopicOf(string title)
     {
         // A heading such as Skills & Languages is about the first of the two.
-        var parts = Separator().Split(title.ToLowerInvariant())
-            .Select(part => Word().Matches(part).Select(word => word.Value).ToList())
-            .Where(words => words.Count > 0)
-            .ToList();
+        var parts = PartsOf(title);
         var all = parts.SelectMany(words => words).ToList();
 
         if (string.Join(' ', all).StartsWith("on the job", StringComparison.Ordinal))
@@ -64,6 +61,17 @@ internal static partial class HeadingWords
         return parts.Select(words => FirstIn(Topics, words)).FirstOrDefault(topic => topic is not null)
             ?? (all.Count > 1 ? FirstIn(WeakTopics, all) : null);
     }
+
+    /// <summary>The other topics of a heading that joins more than one, such as Certificates in Education and Certifications.</summary>
+    public static ImmutableList<ExampleTopic> OtherTopicsOf(string title) => TopicOf(title) is { } first
+        ? [.. PartsOf(title).Select(words => FirstIn(Topics, words)).OfType<ExampleTopic>().Distinct()
+            .Where(topic => topic != first && topic != ExampleTopic.Contact)]
+        : [];
+
+    private static List<List<string>> PartsOf(string title) =>
+        [.. Separator().Split(title.ToLowerInvariant())
+            .Select(part => Word().Matches(part).Select(word => word.Value).ToList())
+            .Where(words => words.Count > 0)];
 
     /// <summary>
     /// The heading without what is around its words, such as a number or a colon. Letters typed with spaces between them, as in
