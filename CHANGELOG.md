@@ -2,6 +2,28 @@
 
 What changed in each version of ResumeAgad, newest first. Version numbers follow [Semantic Versioning](https://semver.org).
 
+## 1.0.0 - 2026-12-29
+
+The first full version. It has everything the [product brief](docs/product-brief.md) planned for 1.0.
+
+### Added
+
+- **Match an example** explains how matching works and what it cannot do.
+
+### Changed
+
+- Information and backups from 0.6 work in 1.0, and the other way around. Version 0.5 and older cannot open information after 1.0 saves a change, or restore backups made with 1.0.
+
+### Known limits
+
+- Matching follows a design closely, but is not an exact copy. The app uses its own two fonts, and does not copy photos, icons or skill bars.
+- Some software that employers use mixes up the text of two columns. One column is safer when a resume will be read by software.
+- Only the first four pages of an example are read. Scans, photos, files with a password and older .doc files cannot be read.
+- Common headings are recognized in English only. An example without at least two of them gets a message instead of a layout.
+- The saved information and backups are not encrypted. Anyone who can open the files can read them.
+- The setup file is not signed, so Windows may show a warning. PCs with Smart App Control turned on may block it.
+- The app does not update itself. Install a new version by downloading its setup file.
+
 ## 0.6.0 - 2026-12-29
 
 The first version where a matched resume follows the design of the example, with its colors and columns. Its content and order can still be changed in the editor.

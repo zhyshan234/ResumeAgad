@@ -6,7 +6,7 @@ ResumeAgad is a Windows app that helps job hunters make a resume for each job th
 
 ![The Match an example screen, with the sections found in an example on the left and a made-up person's resume in that design, with a colored side column, on the right](docs/images/app.png)
 
-> **Status:** early development. Version 0.6 lets you choose a PDF or Word resume you like, and make your own resume that follows its headings, order, colors and columns. See [what 1.0 will include](docs/product-brief.md) and [what has changed](CHANGELOG.md).
+> **Status:** version 1.0. It has everything planned for the first full version. See [the plan](docs/product-brief.md) and [what has changed](CHANGELOG.md).
 
 ## Install it
 
@@ -59,7 +59,7 @@ In Visual Studio, open `ResumeAgad.slnx`.
 dotnet build installer
 ```
 
-This makes `installer\bin\ResumeAgad-0.6.0-setup.exe`. The version number comes from `Directory.Build.props`.
+This makes `installer\bin\ResumeAgad-1.0.0-setup.exe`. The version number comes from `Directory.Build.props`.
 
 The setup file includes the .NET version that came with your SDK, so update the SDK before making one to share.
 
