@@ -6,6 +6,9 @@ namespace ResumeAgad.Core.Matching;
 /// </summary>
 internal class ExampleColumns
 {
+    // Two short sections side by side at the end of a page take up less of it than this.
+    private const double LeastPart = 0.15;
+
     private readonly ImmutableList<PageText> _texts;
     private readonly double _rightStart = double.PositiveInfinity;
     private readonly bool _isRightMain;
@@ -21,6 +24,21 @@ internal class ExampleColumns
     }
 
     public bool AreTwo => _rightStart < double.PositiveInfinity;
+
+    /// <summary>Whether the two columns take up a good part of the height of the text.</summary>
+    /// <param name="headings">All headings, from top to bottom.</param>
+    public bool FillMuchOfPage(ImmutableList<Heading> headings)
+    {
+        if (!AreTwo)
+            return false;
+
+        var inColumns = headings.FindAll(heading => !IsAcross(heading, headings))
+            .SelectMany(heading => TextsUnder(heading, headings).Prepend(heading.First));
+        return HeightOf(inColumns) >= HeightOf(_texts) * LeastPart;
+
+        static double HeightOf(IEnumerable<PageText> texts) => texts.GroupBy(text => text.Page)
+            .Sum(page => page.Max(text => text.Text.Y) - page.Min(text => text.Text.Y));
+    }
 
     /// <param name="headings">The headings with known words, from top to bottom.</param>
     public static ExampleColumns Find(ImmutableList<PageText> texts, ImmutableList<Heading> headings)

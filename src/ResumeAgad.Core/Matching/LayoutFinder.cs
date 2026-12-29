@@ -21,7 +21,10 @@ public static class LayoutFinder
         var headings = columns.Order(finder.AddUnusual(known, columns));
 
         var sections = headings
-            .Select(heading => new ExampleSection(heading.Title, TopicOf(heading, columns.TextsUnder(heading, headings))))
+            .Select(heading => new ExampleSection(heading.Title, TopicOf(heading, columns.TextsUnder(heading, headings)))
+            {
+                OtherTopics = HeadingWords.OtherTopicsOf(heading.Title),
+            })
             .Where(section => section.Topic != ExampleTopic.Contact)
 
             // The same heading again goes on with the section on the next page.
@@ -38,7 +41,7 @@ public static class LayoutFinder
             sections,
             LookFinder.Find(texts, headings, inMainColumn, textSize, HasOrganizationFirst()),
             textSize,
-            columns.AreTwo || HasSideWithoutHeadings(texts, known)));
+            columns.FillMuchOfPage(headings) || HasSideWithoutHeadings(texts, known)));
 
         // A school can come first even where the job title does, so it only counts when there are no jobs.
         bool HasOrganizationFirst()

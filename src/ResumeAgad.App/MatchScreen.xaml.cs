@@ -115,7 +115,13 @@ public partial class MatchScreen : UserControl
 
         var match = LayoutMatch.From(found.Layout, _data);
         _look = match.Look;
-        _rows = [.. match.Sections.Select(section => new MatchRow(section, ShowPreview))];
+        var headingAbove = "";
+        _rows = [.. match.Sections.Select(section =>
+        {
+            if (!section.SharesHeading)
+                headingAbove = section.Title;
+            return new MatchRow(section, headingAbove, ShowPreview);
+        })];
         foreach (var choice in AllLook)
             choice.Show(_look);
         ChooseButton.Content = "_Choose another file";
@@ -202,6 +208,10 @@ public partial class MatchScreen : UserControl
 
         foreach (var (index, row) in _rows.Index())
             row.ShowNote(NoteFor(match, index, content));
+
+        var leftOut = match.LeftOut(_data).ConvertAll(section => string.IsNullOrWhiteSpace(section.Title) ? "New section" : section.Title.Trim());
+        LeftOutText.Text = $"The example has no heading for these saved sections, so your resume leaves them out: {string.Join(", ", leftOut)}. To show one, pick it under Filled with, or tick it in the Editor later.";
+        LeftOutText.Visibility = leftOut.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private string NoteFor(LayoutMatch match, int index, ResumeContent content)
@@ -215,6 +225,8 @@ public partial class MatchScreen : UserControl
             return "This is a new section. Making the resume adds it to My information, where you can fill it in.";
 
         List<string> notes = [];
+        if (section is { SharesHeading: true, Title: "" })
+            notes.Add("This goes under the same heading. Type a heading here to give it its own.");
         if (!saved.IsOn)
             notes.Add("This section is off in My information. Making the resume turns it on, but your other resumes still leave it out.");
         if (!content.Sections.Exists(shown => shown.Id == saved.Id))

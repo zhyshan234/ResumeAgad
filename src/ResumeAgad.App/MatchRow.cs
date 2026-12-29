@@ -18,11 +18,12 @@ public class MatchRow : INotifyPropertyChanged
 
     private readonly Action _changed;
 
-    public MatchRow(MatchedSection section, Action changed)
+    /// <param name="headingAbove">The heading of the example that this one shares, if it does.</param>
+    public MatchRow(MatchedSection section, string headingAbove, Action changed)
     {
         _changed = changed;
         Section = section;
-        Name = section.Title == "" ? "Opening paragraph" : section.Title;
+        Name = section.SharesHeading ? $"Also under {headingAbove}" : section.Title == "" ? "Opening paragraph" : section.Title;
         Heading = new TextField("Heading", section.Title, text => Change(Section with { Title = text })) { HasOwnUndo = true };
     }
 
