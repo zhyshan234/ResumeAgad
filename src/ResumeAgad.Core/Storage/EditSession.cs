@@ -1,3 +1,5 @@
+using ResumeAgad.Core.Matching;
+
 namespace ResumeAgad.Core.Storage;
 
 /// <summary>
@@ -62,6 +64,15 @@ public class EditSession(DataStore? store, SavedData data, TimeProvider? clock =
         Change(Data.AddResume(id, name, _clock.GetLocalNow(), copyOf) with { LastUsedResumeId = id });
     }
 
+    /// <summary>Makes a resume that follows an example, and opens it. This can add sections, but the other resumes stay as they are.</summary>
+    /// <param name="name">What to call it. If this is blank, it gets a numbered name.</param>
+    /// <param name="copyOf">The ID of the resume whose choices to start with, or null to start with everything.</param>
+    public void AddResume(LayoutMatch match, string name = "", string? copyOf = null)
+    {
+        var id = Guid.NewGuid().ToString();
+        Change(match.AddResume(Data, id, name, _clock.GetLocalNow(), copyOf) with { LastUsedResumeId = id });
+    }
+
     /// <summary>Deletes a resume, but not the last one, because the editor always has one open. The saved information stays the same.</summary>
     public void DeleteResume(string id)
     {
@@ -100,7 +111,10 @@ public class EditSession(DataStore? store, SavedData data, TimeProvider? clock =
     // Undo and redo open the resume they change. Otherwise the open one stays open, unless the step removes it.
     private static SavedData KeepResumeOpen(SavedData before, SavedData now)
     {
-        var changed = now.Resumes.Find(resume => before.FindResume(resume.Id) is { } old && old != resume);
+        // Adding one from an example can also change what the others hide, but that is not what the step was for.
+        var changed = now.Resumes.Count == before.Resumes.Count
+            ? now.Resumes.Find(resume => before.FindResume(resume.Id) is { } old && old != resume)
+            : null;
         var openId = changed?.Id ?? before.LastUsedResumeId;
         return openId == now.LastUsedResumeId || now.FindResume(openId) is null ? now : now with { LastUsedResumeId = openId };
     }

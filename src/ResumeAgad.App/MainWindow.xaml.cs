@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using ResumeAgad.Core;
 using ResumeAgad.Core.Layout;
+using ResumeAgad.Core.Matching;
 using ResumeAgad.Core.Storage;
 
 namespace ResumeAgad.App;
@@ -170,6 +171,17 @@ public partial class MainWindow : Window
         Resumes.FocusMatch();
     }
 
+    private void MakeMatchedResume(LayoutMatch match, string name, string? copyOf)
+    {
+        ForgetMatch();
+        var before = _session.Data;
+        _session.AddResume(match, name, copyOf);
+
+        // It can add sections or turn them on, so the forms have to follow.
+        Information.ShowChange(before, _session.Data);
+        ShowOpenedResume();
+    }
+
     private void ForgetMatch()
     {
         _isMatching = false;
@@ -318,7 +330,9 @@ public partial class MainWindow : Window
         var hadFocus = EditSide.IsKeyboardFocusWithin || Posting.IsKeyboardFocusWithin || Resumes.IsKeyboardFocusWithin;
         Information.ShowChange(before, now);
 
-        if (before.Profile != now.Profile || before.Sections != now.Sections)
+        // Making a resume from an example can also change the sections. A restore replaces the profile too.
+        var isAboutResume = before.Profile == now.Profile && before.Resumes.Count != now.Resumes.Count;
+        if (!isAboutResume && (before.Profile != now.Profile || before.Sections != now.Sections))
         {
             InformationTab.IsSelected = true;
         }
