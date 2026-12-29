@@ -4,9 +4,9 @@
 
 ResumeAgad is a Windows app that helps job hunters make a resume for each job they apply for. They save their information once, choose and arrange what each resume shows, and save it as a PDF.
 
-![The My resumes screen, with a made-up person's resumes for three different jobs](docs/images/app.png)
+![The Match an example screen, with the sections found in an example on the left and a made-up person's resume in that layout on the right](docs/images/app.png)
 
-> **Status:** early development. Version 0.4 lets you keep a resume for each job, all made from your saved information, and save them as PDFs. You cannot upload a resume template yet. See [what 1.0 will include](docs/product-brief.md) and [what has changed](CHANGELOG.md).
+> **Status:** early development. Version 0.5 lets you choose a PDF or Word resume whose layout you like, and make your own resume with its headings, order and a similar look. See [what 1.0 will include](docs/product-brief.md) and [what has changed](CHANGELOG.md).
 
 ## Install it
 
@@ -20,23 +20,20 @@ To update it, close ResumeAgad, then install the newer version the same way. You
 
 To remove it, open Windows **Settings**, then **Apps**, then **Installed apps**, and uninstall ResumeAgad. Your PDFs and backups are kept. So is your information, in case you install the app again. To delete that too, delete the `ResumeAgad` folder in `%LocalAppData%`.
 
-The licenses of the fonts, SkiaSharp and .NET are in the `licenses` folder where the app is installed.
+The licenses of the fonts, the libraries and .NET are in the `licenses` folder where the app is installed.
 
 ## What it does now
 
 - Keeps jobs, projects, education, skills and other sections in one place, and saves changes automatically.
 - Keeps a separate resume for each job. You can name, copy and delete them, and change any of them again.
 - Lets you choose what each resume shows, change the order and reword text, without changing your saved information.
-- Changes the font, text size, line spacing, margins and heading color.
+- Matches an example. Choose a PDF or Word (.docx) resume you like, check what the app found, and make a resume with its headings, their order and the closest look the app has. It is a guide, not an exact copy.
+- Changes the font, text size, line spacing, margins, heading color and paper size, and how the name, section titles and jobs are shown.
 - Keeps a job posting beside the editor, so you can read it while you choose what to show.
-- Shows the resume on A4 pages while you work, and saves it as a PDF that matches.
+- Shows the resume on A4 or Letter pages while you work, and saves it as a PDF that matches.
 - Undoes and redoes changes until you close the app.
 - Saves a backup file, and restores it on the same PC or another one.
-- Works offline. Your information stays on your own computer.
-
-## What it will do
-
-- Set up the editor to follow an uploaded resume template or example.
+- Works offline. Your information stays on your own computer, and examples are only read there.
 
 ## Run it from the code
 
@@ -62,7 +59,7 @@ In Visual Studio, open `ResumeAgad.slnx`.
 dotnet build installer
 ```
 
-This makes `installer\bin\ResumeAgad-0.4.0-setup.exe`. The version number comes from `Directory.Build.props`.
+This makes `installer\bin\ResumeAgad-0.5.0-setup.exe`. The version number comes from `Directory.Build.props`.
 
 The setup file includes the .NET version that came with your SDK, so update the SDK before making one to share.
 
