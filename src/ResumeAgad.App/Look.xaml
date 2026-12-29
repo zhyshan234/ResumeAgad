@@ -337,7 +337,7 @@
         <StackPanel Margin="0,12,0,0">
             <TextBlock x:Name="LabelText" Text="{Binding Label}" FontWeight="SemiBold" Style="{StaticResource SoftText}" Margin="0,0,0,4" />
             <TextBox x:Name="Box" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TypingBox}"
-                     AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Warning}" />
+                     IsUndoEnabled="{Binding HasOwnUndo, Mode=OneTime}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Warning}" />
             <TextBlock x:Name="WarningText" Text="{Binding Warning}" Foreground="{StaticResource AlertBrush}"
                        FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
@@ -431,6 +431,29 @@
                 <Setter Property="BorderBrush" Value="{StaticResource TealBrush}" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- Lists for the parts of the look, as many beside each other as fit. -->
+    <Style x:Key="LookChoices" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <WrapPanel ItemWidth="236" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate DataType="{x:Type local:LookChoice}">
+                    <StackPanel Margin="0,12,16,0">
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Style="{StaticResource SoftText}" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Chosen}"
+                                  Style="{StaticResource PickList}" AutomationProperties.Name="{Binding Label}" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- A list for choosing what to show. The chosen item is white with a teal bar. -->

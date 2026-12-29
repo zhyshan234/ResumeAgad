@@ -21,6 +21,8 @@
                     <Label Content="MY RESUMES" Style="{StaticResource PageTitle}" VerticalAlignment="Center" Margin="0,0,22,8"
                            AutomationProperties.Name="My resumes" AutomationProperties.HeadingLevel="Level1" />
                     <Button Content="_New resume" Click="New_Click" Style="{StaticResource MainButton}"
+                            VerticalAlignment="Center" Margin="0,0,16,8" />
+                    <Button x:Name="MatchButton" Content="_Match an example" Click="Match_Click" Style="{StaticResource SecondButton}"
                             VerticalAlignment="Center" Margin="0,0,22,8" />
                 </WrapPanel>
                 <TextBlock Text="Keep one for each job. They all use what you saved in My information, and changing one does not change the others."

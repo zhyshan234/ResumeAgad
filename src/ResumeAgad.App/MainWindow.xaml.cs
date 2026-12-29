@@ -38,6 +38,9 @@ public partial class MainWindow : Window
     private EditSession _session;
     private PageLayout _layout;
 
+    // Matching an example takes the place of the list of resumes until the user goes back.
+    private bool _isMatching;
+
     /// <param name="saved">The user's saved information, or null if they have none yet.</param>
     public MainWindow(DataStore store, SavedData? saved)
     {
@@ -63,6 +66,8 @@ public partial class MainWindow : Window
     private bool ShowsEditor => EditorTab.IsSelected;
 
     private bool ShowsResumes => ResumesTab.IsSelected;
+
+    private bool ShowsMatch => ShowsResumes && _isMatching;
 
     // The resume that is open in the editor.
     private Resume Resume => _session.Data.LastUsedResume;
@@ -103,8 +108,8 @@ public partial class MainWindow : Window
         Posting.Show(session, Resume);
         InformationTab.IsSelected = true;
         EditSideTab.IsSelected = PreviewTab.IsSelected = true;
+        ForgetMatch();
         ShowScreen();
-        ShowUndoAndRedo();
         SavedMessage.Text = session.HasUnsavedChanges ? "Not saved" : "";
     }
 
@@ -151,6 +156,26 @@ public partial class MainWindow : Window
         ShowOpenedResume();
     }
 
+    private void OpenMatch()
+    {
+        _isMatching = true;
+        ShowScreen();
+        Match.FocusStart();
+    }
+
+    private void CloseMatch()
+    {
+        ForgetMatch();
+        ShowScreen();
+        Resumes.FocusMatch();
+    }
+
+    private void ForgetMatch()
+    {
+        _isMatching = false;
+        Match.Clear();
+    }
+
     private void DeleteResume(string id)
     {
         var name = _session.Data.FindResume(id)!.Label;
@@ -176,7 +201,8 @@ public partial class MainWindow : Window
     private void ShowScreen()
     {
         var isWelcome = Welcome.Visibility == Visibility.Visible;
-        Resumes.Visibility = ShowsResumes && !isWelcome ? Visibility.Visible : Visibility.Collapsed;
+        Match.Visibility = ShowsMatch && !isWelcome ? Visibility.Visible : Visibility.Collapsed;
+        Resumes.Visibility = ShowsResumes && !ShowsMatch && !isWelcome ? Visibility.Visible : Visibility.Collapsed;
         Work.Visibility = ShowsResumes || isWelcome ? Visibility.Collapsed : Visibility.Visible;
         Editor.Visibility = PdfButton.Visibility = ShowsEditor ? Visibility.Visible : Visibility.Collapsed;
         Information.Visibility = ShowsEditor ? Visibility.Collapsed : Visibility.Visible;
@@ -188,6 +214,7 @@ public partial class MainWindow : Window
 
         ShowSides();
         ShowPreview();
+        ShowUndoAndRedo();
     }
 
     private void Work_SizeChanged(object sender, SizeChangedEventArgs e) => ShowSides();
@@ -253,8 +280,9 @@ public partial class MainWindow : Window
 
     private void ShowUndoAndRedo()
     {
-        UndoButton.IsEnabled = _session.CanUndo;
-        RedoButton.IsEnabled = _session.CanRedo;
+        // Corrections to an example are not saved, so undoing here would change something the user cannot see.
+        UndoButton.IsEnabled = _session.CanUndo && !ShowsMatch;
+        RedoButton.IsEnabled = _session.CanRedo && !ShowsMatch;
     }
 
     private void Undo_Click(object sender, RoutedEventArgs e) => Undo();
@@ -265,6 +293,9 @@ public partial class MainWindow : Window
 
     private void Step(Action undoOrRedo, Button button, Button otherButton)
     {
+        if (ShowsMatch)
+            return;
+
         var buttonHadFocus = button.IsKeyboardFocused;
         var before = _session.Data;
         undoOrRedo();
@@ -309,6 +340,11 @@ public partial class MainWindow : Window
         else
         {
             // A resume was added or taken away.
+            if (_isMatching)
+            {
+                ForgetMatch();
+                ShowScreen();
+            }
             ResumesTab.IsSelected = true;
             if (now.Resumes.Find(resume => before.FindResume(resume.Id) is null) is { } added)
                 Resumes.Reveal(added.Id);
@@ -333,11 +369,13 @@ public partial class MainWindow : Window
     [MemberNotNull(nameof(_layout))]
     private void ShowPreview()
     {
-        if (ShowsResumes)
+        if (ShowsMatch)
+            Match.Show(_session.Data);
+        else if (ShowsResumes)
             Resumes.Show(_session.Data);
 
         _layout = ResumeLayout.Create(ResumeContent.From(_session.Data, ShowsEditor ? Resume : Everything with { Look = Resume.Look }));
-        Preview.Show(_layout, resumeName: ShowsEditor ? Resume.Label : null);
+        Preview.Show(_layout, title: ShowsEditor ? Resume.Label : null);
     }
 
     private void StartSaveTimer(TimeSpan pause)
