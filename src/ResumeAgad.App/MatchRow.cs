@@ -47,6 +47,16 @@ public class MatchRow : INotifyPropertyChanged
         set => Change(Section with { IsUsed = value });
     }
 
+    /// <summary>Whether it goes in the side column.</summary>
+    public bool IsInSide
+    {
+        get => Section.IsInSide;
+        set => Change(Section with { IsInSide = value });
+    }
+
+    /// <summary>Whether the look has a side column to choose.</summary>
+    public bool HasSide { get; private set; }
+
     public SectionOption? Chosen
     {
         get => Options.FirstOrDefault(option => option.SectionId == Section.SectionId);
@@ -76,6 +86,12 @@ public class MatchRow : INotifyPropertyChanged
         Announce(nameof(Chosen));
     }
 
+    public void ShowSide(bool hasSide)
+    {
+        HasSide = hasSide;
+        Announce(nameof(HasSide));
+    }
+
     public void ShowNote(string note)
     {
         Note = note;
@@ -89,6 +105,7 @@ public class MatchRow : INotifyPropertyChanged
 
         Section = section;
         Announce(nameof(IsUsed));
+        Announce(nameof(IsInSide));
         _changed();
     }
 

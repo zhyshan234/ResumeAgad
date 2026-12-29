@@ -30,6 +30,9 @@ public record ExampleText(
     /// <summary>Whether a horizontal line runs under the text or continues to the right of it.</summary>
     public bool HasLine { get; init; }
 
+    /// <summary>Where a line that runs close above the text starts, or null if there is none. The top of a box is such a line.</summary>
+    public double? LineAboveStart { get; init; }
+
     /// <summary>Whether a bullet comes before the text. The bullet is not part of the text.</summary>
     public bool HasBullet { get; init; }
 

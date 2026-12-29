@@ -31,6 +31,25 @@ public record ResumeLook
     /// <summary>Whether each section title has a line under it.</summary>
     public bool TitlesHaveLines { get; init; } = true;
 
+    public bool NameInBold { get; init; } = true;
+
+    /// <summary>Whether the name is much larger than the section titles.</summary>
+    public bool NameIsLarge { get; init; }
+
+    /// <summary>Whether the name is in white on a colored bar.</summary>
+    public bool NameHasBanner { get; init; }
+
+    /// <summary>Whether the contact details are beside the name, one below the other, and not in lines under it.</summary>
+    public bool ContactBesideName { get; init; }
+
+    public SectionDesign SectionDesign { get; init; } = SectionDesign.Open;
+
+    /// <summary>Where the narrow second column is, if there is one. Each resume chooses which sections go in it.</summary>
+    public SideColumn SideColumn { get; init; } = SideColumn.None;
+
+    /// <summary>Whether dates are in a column of their own to the left of each entry, and not at the right margin.</summary>
+    public bool DatesOnLeft { get; init; }
+
     /// <summary>Whether the employer or school comes above the job title or degree.</summary>
     public bool OrganizationFirst { get; init; }
 }
@@ -44,6 +63,20 @@ public enum Margins { Narrow, Normal, Wide }
 public enum PaperSize { A4, Letter }
 
 public enum TextPosition { Left, Centered }
+
+public enum SideColumn { None, Left, Right }
+
+public enum SectionDesign
+{
+    /// <summary>Titles and text on the white page.</summary>
+    Open,
+
+    /// <summary>Titles on light bands, in one frame around the page.</summary>
+    Bands,
+
+    /// <summary>A box around each section, with a thick line on top.</summary>
+    Boxes,
+}
 
 /// <summary>The color of section titles and the lines under them. Links share it, except that they are blue with black titles.</summary>
 public enum HeadingColor { Black, Navy, Maroon, Teal }

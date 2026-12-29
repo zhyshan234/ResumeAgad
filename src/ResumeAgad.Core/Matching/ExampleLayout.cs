@@ -13,6 +13,9 @@ public record ExampleSection(string Title, ExampleTopic Topic)
 {
     /// <summary>What else the section is about, when its heading joins topics, as in Education and Certifications.</summary>
     public ImmutableList<ExampleTopic> OtherTopics { get; init; } = [];
+
+    /// <summary>Whether it is in the side column. This is always false when the look has no side column.</summary>
+    public bool IsInSide { get; init; }
 }
 
 /// <summary>What a section of an example is about.</summary>

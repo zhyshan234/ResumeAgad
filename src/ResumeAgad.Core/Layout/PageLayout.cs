@@ -15,7 +15,11 @@ public record Page(double Width, double Height, ImmutableList<PlacedText> Texts,
 /// <summary>Text on one line, in one style. Y is the baseline, the line the letters sit on.</summary>
 public record PlacedText(string Text, double X, double Y, double Width, TextStyle Style);
 
-/// <summary>A horizontal line, such as the one under a section title.</summary>
+/// <summary>
+/// A filled rectangle: a line, such as the one under a section title, or a thicker bar behind text. Later ones cover earlier ones.
+/// </summary>
+/// <param name="Y">The top.</param>
+/// <param name="Thickness">The height.</param>
 public record PlacedRule(double X, double Y, double Width, double Thickness, string Color);
 
 /// <param name="Color">A hex color, such as #111827.</param>

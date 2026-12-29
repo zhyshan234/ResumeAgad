@@ -43,6 +43,21 @@ public record Resume
 
     public ResumeLook Look { get; init; } = new();
 
+    /// <summary>
+    /// Whether each section goes in the side column, by section ID. This only matters when the look has one. A section that is not
+    /// here goes where its kind usually does.
+    /// </summary>
+    public ImmutableDictionary<string, bool> InSideColumn { get; init; } =
+        ImmutableDictionary<string, bool>.Empty;
+
+    public bool HasInSideColumn(Section section) =>
+        InSideColumn.TryGetValue(section.Id, out var isInSide) ? isInSide : IsUsuallyInSideColumn(section.Kind);
+
+    /// <summary>Whether a kind of section is short enough for the side column until the user decides.</summary>
+    public static bool IsUsuallyInSideColumn(SectionKind kind) => kind is SectionKind.Skills or SectionKind.Certificates;
+
+    public Resume PutInSideColumn(string sectionId, bool isInSide) => this with { InSideColumn = InSideColumn.SetItem(sectionId, isInSide) };
+
     public Resume Hide(string id) => this with { HiddenIds = HiddenIds.Add(id) };
 
     public Resume Show(string id) => this with { HiddenIds = HiddenIds.Remove(id) };

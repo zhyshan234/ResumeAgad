@@ -24,7 +24,7 @@ internal static partial class HeadingWords
         Topic(ExampleTopic.Courses, "course courses coursework"),
         Topic(ExampleTopic.Summary, "summary profile objective objectives about overview introduction bio biography statement goal goals highlights"),
         Topic(ExampleTopic.Education, "education educational academics schooling qualification qualifications attainment"),
-        Topic(ExampleTopic.Experience, "experience experiences employment internship internships ojt work job jobs history"),
+        Topic(ExampleTopic.Experience, "experience experiences employment internship internships ojt work working job jobs history"),
         Topic(ExampleTopic.Publications, "research"),
         Topic(ExampleTopic.Contact, "contact contacts address links website websites"),
     ];
@@ -35,7 +35,7 @@ internal static partial class HeadingWords
         Topic(ExampleTopic.Education, "academic"),
         Topic(ExampleTopic.Certificates, "development"),
         Topic(ExampleTopic.Experience, "professional career"),
-        Topic(ExampleTopic.Skills, "technical"),
+        Topic(ExampleTopic.Skills, "technical knowledge"),
         Topic(ExampleTopic.Contact, "personal"),
     ];
 

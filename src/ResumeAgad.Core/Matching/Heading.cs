@@ -27,7 +27,7 @@ internal record Heading(string Title, ExampleTopic? Topic, HeadingStyle Style, P
             return null;
 
         // Two known headings are two sections, unless they name the same one, as in "Work" above "Experience".
-        var title = $"{Title} {next.Title}";
+        var title = Last.Text.Text.TrimEnd().EndsWith('&') ? $"{Title} & {next.Title}" : $"{Title} {next.Title}";
         var topic = HeadingWords.TopicOf(title);
         var isOne = Topic is null || (topic is not null && (next.Topic is null || next.Topic == Topic));
         return isOne ? new Heading(title, topic, next.Style, First, next.Last) : null;

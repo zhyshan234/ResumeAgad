@@ -22,6 +22,9 @@
                                       AutomationProperties.HelpText="{Binding Note}" />
                         </StackPanel>
                     </WrapPanel>
+                    <CheckBox Content="In the side column" IsChecked="{Binding IsInSide}" Style="{StaticResource TickBox}"
+                              Visibility="{Binding HasSide, Converter={StaticResource VisibleIf}}"
+                              AutomationProperties.HelpText="{Binding Name}" />
                     <TextBlock Text="{Binding Note}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource SoftText}">

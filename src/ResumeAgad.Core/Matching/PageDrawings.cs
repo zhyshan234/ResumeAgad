@@ -44,6 +44,7 @@ internal class PageDrawings
     {
         Background = ColorBehind(text),
         HasLine = HasLineUnder(text) || HasLineBeside(text, pageWidth),
+        LineAboveStart = StartOfLineAbove(text),
         HasBullet = text.HasBullet || HasBulletBefore(text, textBeforeEnds),
     };
 
@@ -53,6 +54,11 @@ internal class PageDrawings
     private bool HasLineUnder(ExampleText text) => _lines.Any(line =>
         line.Top > text.Y && line.Top <= text.Y + text.Size * 1.1
         && Math.Min(line.Right, text.Right) - Math.Max(line.Left, text.X) >= text.Width / 2);
+
+    private double? StartOfLineAbove(ExampleText text) => _lines
+        .Where(line => line.Top < text.Y - text.Size * 0.9 && line.Top > text.Y - text.Size * 3.5
+            && line.Left <= text.X && line.Right >= text.Right)
+        .MaxBy(line => line.Top)?.Left;
 
     /// <summary>Whether a line starts right after the text and fills much of the space to its right.</summary>
     private bool HasLineBeside(ExampleText text, double pageWidth) => _lines.Any(line =>

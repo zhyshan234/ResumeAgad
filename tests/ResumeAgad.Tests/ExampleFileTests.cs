@@ -49,6 +49,14 @@ public sealed class ExampleFileTests : IDisposable
             Assert.Equal(page.Height, examplePage.Height, 0.5);
 
             var found = examplePage.Rows.SelectMany(line => line.Texts).ToList();
+            if (Looks.All[row] is not { SectionDesign: SectionDesign.Open, SideColumn: SideColumn.None, NameHasBanner: false })
+            {
+                // Frames have more lines than the ones under titles, and columns have texts in the same row.
+                Assert.All(page.Texts.Where(text => text.Style.Face == FontFace.Bold), text =>
+                    Assert.Contains(found, other => other.Text.Contains(text.Text) && Math.Abs(other.Y - text.Y) < 0.5));
+                continue;
+            }
+
             foreach (var title in page.Texts.Where(text => page.Rules.Any(rule => IsUnder(rule, text))))
             {
                 var heading = Assert.Single(found, text => text.Text == title.Text && text.HasLine);

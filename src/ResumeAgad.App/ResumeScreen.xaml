@@ -226,6 +226,21 @@
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="SideCard" Background="{StaticResource CardBrush}" Padding="16,14,16,10" Margin="0,14,0,0" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Side column" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock Text="Tick the sections that go in it. The resume stays in one column while either column is empty. Some software that employers use mixes up the text of two columns."
+                                   Style="{StaticResource SoftText}" Margin="0,4,0,4" />
+                        <ItemsControl x:Name="SideList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:SideChoice}">
+                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsInSide}" Style="{StaticResource TickBox}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
                 <Border Background="{StaticResource CardBrush}" Padding="16,14,16,16" Margin="0,14,0,0">
                     <StackPanel>
                         <TextBlock Text="Name, titles and jobs" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
