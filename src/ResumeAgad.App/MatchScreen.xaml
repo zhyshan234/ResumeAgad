@@ -8,6 +8,14 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleIf" />
 
+        <Style x:Key="PointText" TargetType="TextBlock" BasedOn="{StaticResource SoftText}">
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style x:Key="PointMark" TargetType="TextBlock" BasedOn="{StaticResource PointText}">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
         <DataTemplate DataType="{x:Type local:MatchRow}">
             <StackPanel Margin="0,4,0,4">
                 <CheckBox Content="{Binding Name}" IsChecked="{Binding IsUsed}" Style="{StaticResource TickBox}"
@@ -125,6 +133,69 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
+
+                    <!-- Right under the button at first, and below the choices once an example is read. -->
+                    <Border Background="{StaticResource CardBrush}" Padding="16,14,16,16" Margin="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="How it works" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                            <DockPanel>
+                                <TextBlock Text="1." Style="{StaticResource PointMark}" />
+                                <TextBlock Text="The app reads the text, lines and colors of the example, up to its first four pages."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="2." Style="{StaticResource PointMark}" />
+                                <TextBlock Text="It finds the headings, such as Work Experience and Skills, and the order they are in."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="3." Style="{StaticResource PointMark}" />
+                                <TextBlock Text="It picks the closest look it has, such as the columns, section design, spacing and text size. The colors come from the example."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="4." Style="{StaticResource PointMark}" />
+                                <TextBlock Text="You check what it found beside a preview with your own information, and correct anything that is wrong."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="5." Style="{StaticResource PointMark}" />
+                                <TextBlock Text="Make resume adds a new resume. You can still change its content, order and look in the Editor."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{StaticResource CardBrush}" Padding="16,14,16,16" Margin="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="What it cannot do" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                            <DockPanel>
+                                <TextBlock Text="•" Style="{StaticResource PointMark}" />
+                                <TextBlock Text="The match is close, but not an exact copy. The app has two font styles, and uses the closest one."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="•" Style="{StaticResource PointMark}" />
+                                <TextBlock Text="Photos, icons, skill bars and other pictures are not copied."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="•" Style="{StaticResource PointMark}" />
+                                <TextBlock Text="Scans and photos of a resume cannot be read, because they have no text in them. Files with a password and older .doc files cannot be read either."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="•" Style="{StaticResource PointMark}" />
+                                <TextBlock Text="The example needs at least two common headings in English."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="•" Style="{StaticResource PointMark}" />
+                                <TextBlock Text="Some software that employers use mixes up the text of two columns. You can change the resume to one column."
+                                           Style="{StaticResource PointText}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 
