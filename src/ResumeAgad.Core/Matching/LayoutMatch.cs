@@ -4,7 +4,7 @@ namespace ResumeAgad.Core.Matching;
 
 /// <summary>
 /// How a resume would follow an example: which saved section fills each of its headings, and the look. The app suggests one,
-/// and the user can correct it. It is only kept in memory.
+/// and the user can correct it. It is only kept in memory, until a resume is made from it.
 /// </summary>
 public partial record LayoutMatch(ImmutableList<MatchedSection> Sections, ResumeLook Look)
 {
@@ -39,21 +39,54 @@ public partial record LayoutMatch(ImmutableList<MatchedSection> Sections, Resume
         && Sections.Take(index).Any(section => section.IsUsed && section.SectionId == id);
 
     /// <summary>
+    /// Adds a resume that follows the example. It hides saved sections that no heading uses. Headings without a saved section
+    /// add an empty one, and a section that is off is turned on. The other resumes hide both, so they stay as they are.
+    /// </summary>
+    /// <param name="name">What to call it. If this is blank, it gets a numbered name.</param>
+    /// <param name="copyOf">The ID of the resume whose choices to start with, or null to start with everything.</param>
+    public SavedData AddResume(SavedData data, string id, string name, DateTimeOffset now, string? copyOf = null)
+    {
+        var used = Sections
+            .Where((heading, index) => heading.IsUsed && !IsRepeated(index))
+            .Select((heading, index) => (
+                heading.Title,
+                Section: data.Sections.Find(section => section.Id == heading.SectionId)
+                    ?? new Section { Id = $"{id}-{index + 1}", Kind = SectionKind.Custom, Title = heading.Title }))
+            .ToImmutableList();
+        var usedIds = used.ConvertAll(heading => heading.Section.Id);
+        var added = used.ConvertAll(heading => heading.Section).RemoveAll(data.Sections.Contains);
+        var newToResumes = added.Concat(data.Sections.Where(section => !section.IsOn && usedIds.Contains(section.Id)))
+            .Select(section => section.Id)
+            .ToImmutableHashSet();
+
+        var changed = data with
+        {
+            Sections = [.. data.Sections.Select(section => newToResumes.Contains(section.Id) ? section with { IsOn = true } : section), .. added],
+            Resumes = data.Resumes.ConvertAll(resume => resume with { HiddenIds = resume.HiddenIds.Union(newToResumes) }),
+        };
+        return changed.AddResume(id, name, now, copyOf).ChangeResume(id, resume =>
+        {
+            var unusedIds = changed.Sections.Select(section => section.Id).Except(usedIds);
+            resume = resume with
+            {
+                HiddenIds = resume.HiddenIds.Except(usedIds).Union(unusedIds),
+                SectionOrder = [.. usedIds, .. resume.SectionOrder.Except(usedIds)],
+                Look = Look,
+            };
+            return used.Aggregate(resume, (current, heading) => RewordableText.TitleOf(heading.Section).Reword(current, heading.Title));
+        });
+    }
+
+    /// <summary>
     /// What a resume that follows the example would show. The saved information stays the same. Headings that have nothing saved
     /// for them are left out, and so are saved sections that no heading uses.
     /// </summary>
-    public ResumeContent ContentFrom(SavedData data)
+    /// <param name="copyOf">The ID of the resume whose choices to start with, or null to start with everything.</param>
+    public ResumeContent ContentFrom(SavedData data, string? copyOf = null)
     {
-        var used = Sections.Where(section => section.IsUsed && section.SectionId is not null)
-            .DistinctBy(section => section.SectionId)
-            .ToImmutableDictionary(section => section.SectionId!, section => section.Title);
-        var order = Sections.Where(section => section.IsUsed).Select(section => section.SectionId).OfType<string>().Distinct();
-
-        var resume = new Resume { Id = "", SectionOrder = [.. order], SectionTitles = used, Look = Look };
-
-        // A heading can use a section that is off in My information.
-        var sections = data.Sections.FindAll(section => used.ContainsKey(section.Id)).ConvertAll(section => section with { IsOn = true });
-        return ResumeContent.From(data with { Sections = sections }, resume);
+        const string id = "preview";
+        var made = AddResume(data, id, "", default, copyOf);
+        return ResumeContent.From(made, made.FindResume(id)!);
     }
 
     private static bool HaveSameTitle(ExampleSection example, Section section) =>

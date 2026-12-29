@@ -97,6 +97,29 @@
                                 <ItemsControl x:Name="HeadingLookList" Style="{StaticResource LookChoices}" />
                             </StackPanel>
                         </Border>
+
+                        <Border Background="{StaticResource CardBrush}" Padding="16,14,16,18" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Make the resume" Style="{StaticResource TitleText}" AutomationProperties.HeadingLevel="Level2" />
+                                <Label Content="_Which job is it for?" Target="{Binding ElementName=NameBox}" Padding="0" Margin="0,8,0,0"
+                                       FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+                                <TextBox x:Name="NameBox" Style="{StaticResource TypingBox}" IsUndoEnabled="True" Margin="0,6,0,6"
+                                         AutomationProperties.HelpText="{Binding Text, ElementName=NameHint}" />
+                                <TextBlock x:Name="NameHint" Style="{StaticResource SoftText}"
+                                           Text="This becomes the resume's name. You can leave it blank and name it later." />
+                                <StackPanel x:Name="StartPart">
+                                    <Label Content="_Start from" Target="{Binding ElementName=StartBox}" Padding="0" Margin="0,16,0,0"
+                                           FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
+                                    <ComboBox x:Name="StartBox" Style="{StaticResource PickList}" Margin="0,6,0,0"
+                                              SelectionChanged="StartBox_SelectionChanged"
+                                              AutomationProperties.HelpText="{Binding Text, ElementName=StartHint}" />
+                                    <TextBlock x:Name="StartHint" Style="{StaticResource SoftText}" Margin="0,6,0,0"
+                                               Text="A copy keeps what that resume shows and its wording. The headings, their order and the look come from the example." />
+                                </StackPanel>
+                                <Button Content="_Make resume" Click="Make_Click" Style="{StaticResource MainButton}"
+                                        HorizontalAlignment="Left" Margin="0,18,0,0" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

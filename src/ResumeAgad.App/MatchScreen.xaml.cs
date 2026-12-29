@@ -10,7 +10,7 @@ using ResumeAgad.Core.Matching;
 
 namespace ResumeAgad.App;
 
-/// <summary>Where the user chooses an example, then checks and corrects what the app found in it. Nothing here is saved.</summary>
+/// <summary>Where the user chooses an example, then checks and corrects what the app found in it. Nothing is saved until they make a resume from it.</summary>
 public partial class MatchScreen : UserControl
 {
     private const double WidthForBothSides = 860;
@@ -45,12 +45,26 @@ public partial class MatchScreen : UserControl
 
     public event Action? BackChosen;
 
+    /// <summary>Passes on the corrected layout, the name to give the resume, and the ID of the resume to start from, or null for everything.</summary>
+    public event Action<LayoutMatch, string, string?>? MakeChosen;
+
     private IEnumerable<LookChoice> AllLook => _pageLook.Concat(_headingLook);
 
     private bool HasFound => _rows.Count > 0;
 
-    /// <summary>Forgets the example.</summary>
+    private LayoutMatch Match => new([.. _rows.Select(row => row.Section)], _look);
+
+    private string? CopyOf => (StartBox.SelectedItem as StartOption)?.ResumeId;
+
+    /// <summary>Forgets the example and what was chosen for the resume.</summary>
     public void Clear()
+    {
+        ForgetExample();
+        NameBox.Clear();
+        StartBox.SelectedIndex = 0;
+    }
+
+    private void ForgetExample()
     {
         _reading++;
         _rows = [];
@@ -77,12 +91,13 @@ public partial class MatchScreen : UserControl
 
         foreach (var row in _rows)
             row.ShowOptions(data);
+        ShowStartOptions();
         ShowPreview();
     }
 
     private async Task Read(string path)
     {
-        Clear();
+        ForgetExample();
         var reading = _reading;
         var fileName = Path.GetFileName(path);
         ShowStatus($"Reading {fileName}…");
@@ -139,7 +154,7 @@ public partial class MatchScreen : UserControl
     private static string Describe(string fileName, FoundExample found)
     {
         var layout = found.Layout;
-        List<string> parts = [$"This is what the app found in {fileName}. Correct anything that looks wrong. Your saved information stays the same."];
+        List<string> parts = [$"This is what the app found in {fileName}. Correct anything that looks wrong, then choose Make resume at the end."];
         if (found.HasMorePages)
             parts.Add($"Only the first {ExampleFile.MostPages} pages were read.");
         if (layout.HasTwoColumns)
@@ -159,13 +174,28 @@ public partial class MatchScreen : UserControl
         UIElementAutomationPeer.CreatePeerForElement(StatusText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
+    // Resumes can be renamed while an example is open.
+    private void ShowStartOptions()
+    {
+        // People without information yet have nothing to choose between.
+        StartPart.Visibility = _data.HasContent ? Visibility.Visible : Visibility.Collapsed;
+
+        var options = StartOption.ListFor(_data.Resumes);
+        if (StartBox.ItemsSource is IEnumerable<StartOption> shown && shown.SequenceEqual(options))
+            return;
+
+        var copyOf = CopyOf;
+        StartBox.ItemsSource = options;
+        StartBox.SelectedItem = options.FirstOrDefault(option => option.ResumeId == copyOf) ?? options[0];
+    }
+
     private void ShowPreview()
     {
-        var match = new LayoutMatch([.. _rows.Select(row => row.Section)], _look);
+        var match = Match;
 
         // An empty page would not show the layout, so people without information yet see it with a made-up person's.
         var hasOwn = _data.HasContent;
-        var content = match.ContentFrom(hasOwn ? _data : SampleData.CreateFor(_data));
+        var content = match.ContentFrom(hasOwn ? _data : SampleData.CreateFor(_data), hasOwn ? CopyOf : null);
         Preview.Show(
             ResumeLayout.Create(content),
             hasOwn ? "Your information in this layout" : "A made-up person, until you add your own information");
@@ -174,16 +204,27 @@ public partial class MatchScreen : UserControl
             row.ShowNote(NoteFor(match, index, content));
     }
 
-    private static string NoteFor(LayoutMatch match, int index, ResumeContent content)
+    private string NoteFor(LayoutMatch match, int index, ResumeContent content)
     {
         var section = match.Sections[index];
         if (!section.IsUsed)
             return "";
         if (match.IsRepeated(index))
             return "A heading above already uses this section, so this one is left out. Choose another section for one of them.";
-        return content.Sections.Exists(shown => shown.Id == section.SectionId)
-            ? ""
-            : "Nothing is saved for this yet, so the preview leaves it out.";
+        if (_data.Sections.Find(saved => saved.Id == section.SectionId) is not { } saved)
+            return "This is a new section. Making the resume adds it to My information, where you can fill it in.";
+
+        List<string> notes = [];
+        if (!saved.IsOn)
+            notes.Add("This section is off in My information. Making the resume turns it on, but your other resumes still leave it out.");
+        if (!content.Sections.Exists(shown => shown.Id == saved.Id))
+        {
+            notes.Add(saved is { Text: "", Entries.IsEmpty: true }
+                ? "Nothing is saved for this yet, so the preview leaves it out."
+                : "The resume you start from hides everything in this, so the preview leaves it out.");
+        }
+
+        return string.Join(" ", notes);
     }
 
     private void ShowFound()
@@ -233,6 +274,16 @@ public partial class MatchScreen : UserControl
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) => BackChosen?.Invoke();
+
+    private void StartBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // The list has no choice for a moment while its options are replaced.
+        if (HasFound && StartBox.SelectedItem is not null)
+            ShowPreview();
+    }
+
+    private void Make_Click(object sender, RoutedEventArgs e) =>
+        MakeChosen?.Invoke(Match, NameBox.Text, _data.HasContent ? CopyOf : null);
 
     // The boxes for typing handle drags in their own way, so the screen looks at them first.
     private void Screen_DragOver(object sender, DragEventArgs e)

@@ -12,11 +12,7 @@ public partial class NewResumeDialog : Window
     {
         InitializeComponent();
 
-        StartOption[] options =
-        [
-            new("Everything in My information", null),
-            .. resumes.Select(resume => new StartOption($"A copy of {resume.Label}", resume.Id)),
-        ];
+        var options = StartOption.ListFor(resumes);
         StartBox.ItemsSource = options;
         StartBox.SelectedItem = options.First(option => option.ResumeId == copyOf);
     }
@@ -28,10 +24,4 @@ public partial class NewResumeDialog : Window
     public string? CopyOf => ((StartOption)StartBox.SelectedItem).ResumeId;
 
     private void Make_Click(object sender, RoutedEventArgs e) => DialogResult = true;
-
-    private record StartOption(string Name, string? ResumeId)
-    {
-        // Screen readers and typing a letter to jump to an option both use this.
-        public override string ToString() => Name;
-    }
 }
