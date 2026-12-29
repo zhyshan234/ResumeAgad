@@ -2,6 +2,31 @@
 
 What changed in each version of ResumeAgad, newest first. Version numbers follow [Semantic Versioning](https://semver.org).
 
+## 0.5.0 - 2026-12-29
+
+The first version where people can match a resume they like. The app reads its headings and look, and makes a resume that follows them with the user's own information.
+
+### Added
+
+- **Match an example**, a screen for choosing or dropping a PDF or Word (.docx) resume. It lists the sections and the look that the app found, beside a preview with the user's own information. The file is read on the PC, and is not sent or kept anywhere. Only its headings are copied.
+- Correcting what was found. Headings can be renamed or left out, and the user picks which saved section fills each one.
+- **Make resume**, which makes a new resume with the example's headings, their order and the closest look the app has. It can start with everything or as a copy of another resume. Sections that are missing are added to **My information**, and other resumes stay the same.
+- A4 or Letter paper.
+- More choices under **Look** for any resume: where the name and section titles go, whether they are in capitals, the line under section titles, and whether the job title or the employer comes first.
+
+### Changed
+
+- Information from 0.4 opens in 0.5 with its resumes unchanged. After 0.5 saves a change, 0.4 cannot open it. Version 0.4 also cannot restore backups made with 0.5.
+
+### Known limits
+
+- Matching is a guide, not an exact copy. The app chooses the closest of its own fonts, sizes and colors, and always makes one column.
+- Only the first four pages of an example are read. Scans, photos, files with a password and older .doc files cannot be read.
+- Common headings are recognized in English only. An example without at least two of them gets a message instead of a layout.
+- The saved information and backups are not encrypted. Anyone who can open the files can read them.
+- The setup file is not signed, so Windows may show a warning. PCs with Smart App Control turned on may block it.
+- The app does not update itself. Install a new version by downloading its setup file.
+
 ## 0.4.0 - 2026-12-28
 
 The first version where people can keep a resume for each job. All of them use the same saved information, and changing one does not change the others.
