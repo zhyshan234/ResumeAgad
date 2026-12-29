@@ -41,7 +41,7 @@ public static class LayoutFinder
         var inMainColumn = headings.RemoveAll(heading => columns.IsSide(heading.First));
         return new LayoutResult.Found(new ExampleLayout(
             sections,
-            LookFinder.Find(texts, headings, inMainColumn, columns, textSize) with
+            LookFinder.Find(texts, headings, inMainColumn, columns, hasTwoColumns, textSize) with
             {
                 OrganizationFirst = HasOrganizationFirst(),
                 SideColumn = !hasTwoColumns ? SideColumn.None : columns.IsRightMain ? SideColumn.Left : SideColumn.Right,

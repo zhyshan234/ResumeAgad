@@ -6,6 +6,9 @@ namespace ResumeAgad.App;
 /// <summary>One option for part of a resume's look, such as a font.</summary>
 public record LookOption(string Name, Func<ResumeLook, ResumeLook> Choose)
 {
+    /// <summary>Whether this option can change the look. The colors of an example need an example, for one.</summary>
+    public Predicate<ResumeLook> IsFor { get; init; } = _ => true;
+
     public bool IsChosenIn(ResumeLook look) => Choose(look) == look;
 
     // Screen readers and typing a letter to jump to an option both use this.
@@ -15,6 +18,7 @@ public record LookOption(string Name, Func<ResumeLook, ResumeLook> Choose)
 /// <summary>A list where the user picks one part of a resume's look.</summary>
 public class LookChoice(string label, params IReadOnlyList<LookOption> options) : INotifyPropertyChanged
 {
+    private readonly IReadOnlyList<LookOption> _all = options;
     private LookOption? _chosen;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -23,7 +27,12 @@ public class LookChoice(string label, params IReadOnlyList<LookOption> options) 
     public event Action<LookOption>? Picked;
 
     public string Label { get; } = label;
-    public IReadOnlyList<LookOption> Options { get; } = options;
+
+    /// <summary>The options that can change the look shown now.</summary>
+    public IReadOnlyList<LookOption> Options { get; private set; } = options;
+
+    /// <summary>Whether there is anything to choose, which there is not for a side column that the look does not have.</summary>
+    public bool IsUseful => Options.Count > 0;
 
     public LookOption? Chosen
     {
@@ -54,18 +63,28 @@ public class LookChoice(string label, params IReadOnlyList<LookOption> options) 
             new("Narrow", look => look with { Margins = Margins.Narrow }),
             new("Normal", look => look with { Margins = Margins.Normal }),
             new("Wide", look => look with { Margins = Margins.Wide })),
-        new("Heading color",
-            new("Black, blue links", look => look with { HeadingColor = HeadingColor.Black }),
-            new("Navy", look => look with { HeadingColor = HeadingColor.Navy }),
-            new("Maroon", look => look with { HeadingColor = HeadingColor.Maroon }),
-            new("Teal", look => look with { HeadingColor = HeadingColor.Teal })),
+        new("Colors",
+            new("From the example", look => look with { UsesExampleColors = true }) { IsFor = look => look.ExampleColors is not null },
+            new("Black, blue links", look => look with { HeadingColor = HeadingColor.Black, UsesExampleColors = false }),
+            new("Navy", look => look with { HeadingColor = HeadingColor.Navy, UsesExampleColors = false }),
+            new("Maroon", look => look with { HeadingColor = HeadingColor.Maroon, UsesExampleColors = false }),
+            new("Teal", look => look with { HeadingColor = HeadingColor.Teal, UsesExampleColors = false })),
         new("Columns",
             new("One", look => look with { SideColumn = SideColumn.None }),
             new("Two, side on right", look => look with { SideColumn = SideColumn.Right }),
             new("Two, side on left", look => look with { SideColumn = SideColumn.Left })),
+        new("Side column width",
+            new("Narrow", look => look with { SideWidth = ResumeLook.SideWidths[0] }) { IsFor = HasSide },
+            new("Usual", look => look with { SideWidth = ResumeLook.SideWidths[1] }) { IsFor = HasSide },
+            new("Wide", look => look with { SideWidth = ResumeLook.SideWidths[2] }) { IsFor = HasSide },
+            new("Half of the page", look => look with { SideWidth = ResumeLook.SideWidths[3] }) { IsFor = HasSide }),
+        new("Behind the side column",
+            new("Nothing", look => look with { SideIsColored = false }) { IsFor = HasSide },
+            new("A color", look => look with { SideIsColored = true }) { IsFor = HasSide }),
         new("Design of sections",
             new("Plain", look => look with { SectionDesign = SectionDesign.Open }),
             new("Titles on colored bands", look => look with { SectionDesign = SectionDesign.Bands }),
+            new("Titles on solid bars", look => look with { SectionDesign = SectionDesign.Bars }),
             new("A box around each", look => look with { SectionDesign = SectionDesign.Boxes })),
         new("Paper size",
             new("A4", look => look with { PaperSize = PaperSize.A4 }),
@@ -100,8 +119,8 @@ public class LookChoice(string label, params IReadOnlyList<LookOption> options) 
             new("CAPITALS", look => look with { TitlesInCapitals = true }),
             new("As typed", look => look with { TitlesInCapitals = false })),
         new("Line under section titles",
-            new("Yes", look => look with { TitlesHaveLines = true }),
-            new("No", look => look with { TitlesHaveLines = false })),
+            new("Yes", look => look with { TitlesHaveLines = true }) { IsFor = HasPlainTitles },
+            new("No", look => look with { TitlesHaveLines = false }) { IsFor = HasPlainTitles }),
         new("Dates",
             new("On the right", look => look with { DatesOnLeft = false }),
             new("On the left", look => look with { DatesOnLeft = true })),
@@ -110,15 +129,30 @@ public class LookChoice(string label, params IReadOnlyList<LookOption> options) 
             new("Employer or school", look => look with { OrganizationFirst = true })),
     ];
 
+    private static bool HasSide(ResumeLook look) => look.SideColumn != SideColumn.None;
+
+    // Bands and bars never have a line under their titles.
+    private static bool HasPlainTitles(ResumeLook look) => look.SectionDesign is SectionDesign.Open or SectionDesign.Boxes;
+
     public bool Differs(ResumeLook before, ResumeLook now) => OptionIn(before) != OptionIn(now);
 
     /// <summary>Makes the list match the resume, such as after undo.</summary>
     public void Show(ResumeLook look)
     {
+        var usable = _all.Where(option => option.IsFor(look)).ToList();
+        if (!usable.SequenceEqual(Options))
+        {
+            // The list clears its choice while the options change, which is not a pick.
+            _chosen = null;
+            Options = usable;
+            PropertyChanged?.Invoke(this, new(nameof(Options)));
+            PropertyChanged?.Invoke(this, new(nameof(IsUseful)));
+        }
+
         _chosen = OptionIn(look);
         PropertyChanged?.Invoke(this, new(nameof(Chosen)));
     }
 
     // Null when the file holds a size that is not in the list.
-    private LookOption? OptionIn(ResumeLook look) => Options.FirstOrDefault(option => option.IsChosenIn(look));
+    private LookOption? OptionIn(ResumeLook look) => _all.FirstOrDefault(option => option.IsFor(look) && option.IsChosenIn(look));
 }

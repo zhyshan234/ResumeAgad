@@ -16,14 +16,9 @@ public partial class ResumeLayout
     /// <inheritdoc cref="UsualName"/>
     public const double LargeName = 2.7;
 
-    // The part of the width that the side column gets.
-    private const double SidePart = 0.34;
-
     // Dates in a column of their own go on two lines when they would take up more of the width than this.
     private const double WidestDates = 0.27;
 
-    private const string Ink = "#111827";
-    private const string White = "#ffffff";
     private const string BoxLine = "#cfd3da";
     private const string Bullet = "•";
 
@@ -36,6 +31,9 @@ public partial class ResumeLayout
     private readonly string _headingColor;
     private readonly string _linkColor;
     private readonly string _bandColor;
+
+    // The color behind this part when it is not the white page.
+    private readonly string? _behind;
 
     private readonly TextStyle _plain;
     private readonly TextStyle _bold;
@@ -57,29 +55,39 @@ public partial class ResumeLayout
     // Whether this is the side column, which has no room for dates beside a title.
     private bool _isNarrow;
 
-    private ResumeLayout(ResumeLook look)
+    private ResumeLayout(ResumeLook look, string? behind = null)
     {
         _look = look;
+        _behind = behind;
+        var page = behind ?? HexColor.White;
+        var ink = HexColor.TextOn(page);
         (_pageWidth, _pageHeight) = PageSizeOf(look);
         _margin = MarginOf(look);
         _left = _margin;
         _contentWidth = _pageWidth - 2 * _margin;
         _textSize = look.TextSize;
         _lineSpacing = LineSpacingOf(look);
-        _headingColor = HeadingColorOf(look);
+        _headingColor = HexColor.ReadableOn(page, HeadingColorOf(look));
         _bandColor = BandColorOf(look);
-        _linkColor = look.HeadingColor == HeadingColor.Black ? "#1d4ed8" : _headingColor;
+        _linkColor = HexColor.ReadableOn(page, HasColor(look) ? _headingColor : "#1d4ed8");
 
-        _plain = new(look.Font, FontFace.Regular, _textSize, Ink);
+        _plain = new(look.Font, FontFace.Regular, _textSize, ink);
         _bold = _plain with { Face = FontFace.Bold };
         _italic = _plain with { Face = FontFace.Italic };
         _nameStyle = (look.NameInBold ? _bold : _plain) with
         {
             Size = _textSize * (look.NameIsLarge ? LargeName : UsualName),
-            Color = look.NameHasBanner ? White : Ink,
+            Color = look.NameHasBanner ? HexColor.TextOn(BannerColorOf(look)) : ink,
         };
         _headlineStyle = _bold with { Size = _textSize * 1.1, Color = _nameStyle.Color };
-        _sectionTitleStyle = _bold with { Size = _textSize * 1.08, Color = _headingColor };
+        _sectionTitleStyle = _bold with { Size = _textSize * 1.08, Color = TitleColor() };
+
+        string TitleColor() => Design switch
+        {
+            SectionDesign.Bands => HexColor.ReadableOn(_bandColor, _headingColor),
+            SectionDesign.Bars => HexColor.TextOn(BarColorOf(look)),
+            _ => _headingColor,
+        };
     }
 
     public static PageLayout Create(ResumeContent content) => new ResumeLayout(content.Look).LayOut(content);
@@ -101,7 +109,7 @@ public partial class ResumeLayout
 
     /// <summary>The space between the text and each side of the page. In a frame, the text starts further in.</summary>
     public static double TextMarginOf(ResumeLook look) =>
-        MarginOf(look) + (look.SectionDesign == SectionDesign.Open ? 0 : InsetOf(look));
+        MarginOf(look) + (look.SectionDesign is SectionDesign.Open or SectionDesign.Bars ? 0 : InsetOf(look));
 
     // The space between text and the sides of the bar or frame that it is in.
     private static double InsetOf(ResumeLook look) => look.TextSize * 1.4;
@@ -115,26 +123,60 @@ public partial class ResumeLayout
     };
 
     // Text needs a contrast of at least 4.5:1 with the white page.
-    public static string HeadingColorOf(ResumeLook look) => look.HeadingColor switch
+    public static string HeadingColorOf(ResumeLook look) => ExampleColorsOf(look)?.Heading ?? look.HeadingColor switch
     {
         HeadingColor.Navy => "#1f3f75",
         HeadingColor.Maroon => "#7a1f35",
         HeadingColor.Teal => "#0f5c63",
-        _ => Ink,
+        _ => HexColor.Ink,
     };
 
-    /// <summary>The color behind section titles and contact details.</summary>
-    public static string BandColorOf(ResumeLook look) => look.HeadingColor switch
+    /// <summary>The light color behind section titles and contact details.</summary>
+    public static string BandColorOf(ResumeLook look) => ExampleColorsOf(look) is { } colors
+        ? (look.SectionDesign == SectionDesign.Bands ? colors.Band : null) ?? HexColor.Mix(colors.Heading, HexColor.White, 0.09)
+        : look.HeadingColor switch
+        {
+            HeadingColor.Navy => "#ebf0f9",
+            HeadingColor.Maroon => "#f8ecef",
+            HeadingColor.Teal => "#e7f2f3",
+            _ => "#eff0f2",
+        };
+
+    /// <summary>Whether a look has these colors already, without those of an example.</summary>
+    public static bool HasColors(ResumeLook look, ExampleColors colors)
     {
-        HeadingColor.Navy => "#ebf0f9",
-        HeadingColor.Maroon => "#f8ecef",
-        HeadingColor.Teal => "#e7f2f3",
-        _ => "#eff0f2",
-    };
+        var own = look with { UsesExampleColors = false };
+        return IsSame(colors.Heading, HeadingColorOf(own))
+            && IsSame(colors.Banner, BannerColorOf(own))
+            && IsSame(colors.Band, own.SectionDesign == SectionDesign.Bars ? BarColorOf(own) : BandColorOf(own))
+            && IsSame(colors.Side, SideColorOf(own));
 
-    private bool HasBands => _look.SectionDesign == SectionDesign.Bands;
+        static bool IsSame(string? color, string ownColor) => color is null || color.Equals(ownColor, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static ExampleColors? ExampleColorsOf(ResumeLook look) => look.UsesExampleColors ? look.ExampleColors : null;
+
+    private static string BannerColorOf(ResumeLook look) => ExampleColorsOf(look)?.Banner ?? HeadingColorOf(look);
+
+    private static string BarColorOf(ResumeLook look) => ExampleColorsOf(look)?.Band ?? HeadingColorOf(look);
+
+    private static string SideColorOf(ResumeLook look) => ExampleColorsOf(look)?.Side ?? BandColorOf(look);
+
+    // Links in the color of black or gray titles would not look like links.
+    private static bool HasColor(ResumeLook look)
+    {
+        var (red, green, blue) = HexColor.PartsOf(HeadingColorOf(look));
+        return Math.Max(red, Math.Max(green, blue)) - Math.Min(red, Math.Min(green, blue)) > 35;
+    }
+
+    // On a colored side column, bands and boxes would be one color on another.
+    private SectionDesign Design => _behind is not null && _look.SectionDesign != SectionDesign.Bars ? SectionDesign.Open : _look.SectionDesign;
+
+    private bool HasBands => Design == SectionDesign.Bands;
 
     private double Inset => InsetOf(_look);
+
+    private double Right => _left + _contentWidth;
 
     private double SpaceAboveTitles => _textSize * 0.8;
 
@@ -154,22 +196,45 @@ public partial class ResumeLayout
     /// <summary>Both columns, or null when one of them would be empty. A single column can use the whole width.</summary>
     private PageLayout? LayOutColumns(ResumeContent content, List<Row> header)
     {
-        var (main, side) = Columns();
-        var mainRows = main.SectionRows(
-            content.Sections.RemoveAll(IsInSide), HasBands ? main.FrameAround() : null, datesOnLeft: _look.DatesOnLeft);
-        var sideRows = side.SectionRows(content.Sections.FindAll(IsInSide), HasBands ? side.FrameAround() : null, datesOnLeft: false);
+        var isColored = _look.SideIsColored;
+        var (main, side) = Columns(isColored);
+        var mainFrame = HasBands ? main.FrameAround() : null;
+        var mainRows = main.SectionRows(content.Sections.RemoveAll(IsInSide), mainFrame, datesOnLeft: _look.DatesOnLeft);
+        var sideRows = side.SectionRows(
+            content.Sections.FindAll(IsInSide), side.HasBands ? side.FrameAround() : null, datesOnLeft: false);
         if (mainRows.Count == 0 || sideRows.Count == 0)
             return null;
+
+        // On a colored column, the contact details start at the top and do not wait for the name to end.
+        if (isColored && HasContactBesideName(content.Profile))
+        {
+            header = [];
+            mainRows = [.. main.NameBlock(content.Profile).Select(row => row with { Frame = mainFrame }), .. mainRows];
+            sideRows = [.. side.ContactLines(content.Profile), .. sideRows];
+        }
 
         // Contact details can be so long that the header needs more than one page.
         var top = Break(header, _margin);
         if (top.Count > 1)
             return null;
 
-        var start = header.Count == 0 ? _margin : top[0].Bottom + (HasBands ? 0 : SpaceAboveTitles);
-        return Join([top, Break(mainRows, start), Break(sideRows, start)]);
+        var headerEnd = header.Count == 0 ? 0 : top[0].Bottom + (HasBands ? 0 : SpaceAboveTitles);
+        var start = header.Count == 0 ? _margin : headerEnd + (isColored ? SpaceAboveTitles : 0);
+        var pages = Join([top, Break(mainRows, start), Break(sideRows, start)]);
+        return isColored ? pages with { Pages = [.. pages.Pages.Select(AddColor)] } : pages;
 
         bool IsInSide(Section section) => content.SideIds.Contains(section.Id);
+
+        // The color goes from the header, or the top of the page, to the bottom and the side of the page.
+        Page AddColor(Page page, int number)
+        {
+            var top = number == 0 ? headerEnd : 0;
+            var (left, right) = side._left < main._left
+                ? (0, (side.Right + main._left) / 2)
+                : ((main.Right + side._left) / 2, _pageWidth);
+            var color = new PlacedRule(left, top, right - left, _pageHeight - top, SideColorOf(_look));
+            return page with { Rules = page.Rules.Insert(0, color) };
+        }
     }
 
     private ImmutableList<ColumnPart> Break(IReadOnlyList<Row> rows, double start) => PageBreaker.Break(rows, _pageHeight, _margin, start);
@@ -178,23 +243,29 @@ public partial class ResumeLayout
         PageBreaker.Join(columns, _pageWidth, _pageHeight, _margin, endTogether: HasBands);
 
     /// <summary>The same look in a part of the page.</summary>
-    private ResumeLayout Within(double left, double width) => new(_look) { _left = left, _contentWidth = width, _isNarrow = _isNarrow };
+    private ResumeLayout Within(double left, double width) => new(_look, _behind) { _left = left, _contentWidth = width, _isNarrow = _isNarrow };
 
-    private ResumeLayout WithInset() => Within(_left + Inset, _contentWidth - 2 * Inset);
+    private ResumeLayout WithInset(double inset) => Within(_left + inset, _contentWidth - 2 * inset);
 
-    private (ResumeLayout Main, ResumeLayout Side) Columns()
+    private (ResumeLayout Main, ResumeLayout Side) Columns(bool isColored = false)
     {
-        var gap = _look.SectionDesign switch
+        var gap = isColored ? _textSize * 3 : Design switch
         {
             SectionDesign.Bands => 0,
             SectionDesign.Boxes => _textSize,
             _ => _textSize * 2.2,
         };
-        var side = (_contentWidth - gap) * SidePart;
+        var side = (_contentWidth - gap) * _look.SideWidth;
         var main = _contentWidth - gap - side;
         var isLeft = _look.SideColumn == SideColumn.Left;
-        var narrow = Within(isLeft ? _left : _left + main + gap, side);
-        narrow._isNarrow = true;
+        var outside = isColored ? Math.Max(0, _margin - _textSize * 2) : 0;
+        var narrow = new ResumeLayout(_look, isColored ? SideColorOf(_look) : null)
+        {
+            // The color reaches the edge of the page, so the text can start closer to it.
+            _left = isLeft ? _left - outside : _left + main + gap,
+            _contentWidth = side + outside,
+            _isNarrow = true,
+        };
         return (Within(isLeft ? _left + side + gap : _left, main), narrow);
     }
 
@@ -206,13 +277,13 @@ public partial class ResumeLayout
     {
         var name = NameRows(profile);
         var hasContacts = ContactsOf(profile).Count > 0;
-        var nameColor = _look.NameHasBanner ? _headingColor : null;
+        var nameColor = _look.NameHasBanner ? BannerColorOf(_look) : null;
 
         // Without a banner or a frame there is nothing to keep a distance from.
         var isPlain = !_look.NameHasBanner && !HasBands;
         var contactColor = isPlain ? null : _bandColor;
 
-        if (_look.ContactBesideName && hasContacts && name.Count > 0)
+        if (HasContactBesideName(profile))
         {
             var (main, side) = Columns();
             var space = isPlain ? 0 : Inset;
@@ -246,12 +317,21 @@ public partial class ResumeLayout
         return rows;
     }
 
+    private bool HasContactBesideName(Profile profile) =>
+        _look.ContactBesideName && ContactsOf(profile).Count > 0 && NameRows(profile).Count > 0;
+
+    // The name with its banner, or with space around it in a frame.
+    private List<Row> NameBlock(Profile profile) => _look.NameHasBanner || HasBands
+        ? [Bar(part => part.NameRows(profile), Inset, _look.NameHasBanner ? BannerColorOf(_look) : null)]
+        : NameRows(profile);
+
     /// <summary>Joins rows into one, with space around them and a color behind them.</summary>
     /// <param name="space">The space above and below. If it is not 0, there is space at the sides too.</param>
+    /// <param name="inset">The space at the sides, if it is not the usual one.</param>
     /// <param name="leastHeight">The rows are in the middle when they need less than this.</param>
-    private Row Bar(Func<ResumeLayout, List<Row>> rowsIn, double space, string? color, double leastHeight = 0)
+    private Row Bar(Func<ResumeLayout, List<Row>> rowsIn, double space, string? color, double leastHeight = 0, double? inset = null)
     {
-        var rows = rowsIn(space > 0 ? WithInset() : this);
+        var rows = rowsIn(space > 0 ? WithInset(inset ?? Inset) : this);
         var needed = rows.Sum(row => row.Height) + rows.Skip(1).Sum(row => row.SpaceBefore);
         var height = Math.Max(needed + 2 * space, leastHeight);
         var y = (height - needed) / 2;
@@ -305,7 +385,7 @@ public partial class ResumeLayout
 
     private List<Row> SectionRows(ImmutableList<Section> sections, Frame? frame, bool datesOnLeft)
     {
-        var part = _look.SectionDesign == SectionDesign.Open ? this : WithInset();
+        var part = Design is SectionDesign.Open or SectionDesign.Bars ? this : WithInset(Inset);
         if (datesOnLeft)
             part._datesWidth = part.WidthForDates(sections);
 
@@ -324,7 +404,7 @@ public partial class ResumeLayout
         {
             var titleRows = part.TitleRows(title);
             var space = SpaceAboveTitles;
-            switch (_look.SectionDesign)
+            switch (Design)
             {
                 case SectionDesign.Bands when titleRows.Count > 0:
                     var band = Bar(inside => inside.TitleRows(title), _textSize * 0.3, _bandColor);
@@ -340,7 +420,13 @@ public partial class ResumeLayout
 
                 case SectionDesign.Boxes when titleRows.Count > 0 || rows.Count == 0:
                     frame = FrameAround();
-                    rows.AddRange(InFrame(SpaceAbove(rows.Count == 0 ? 2 * space : 3 * space, [.. titleRows, .. _look.TitlesHaveLines ? under : SpaceAbove(_textSize * 0.25, under)])));
+                    List<Row> box = [.. titleRows, .. _look.TitlesHaveLines ? under : SpaceAbove(_textSize * 0.25, under)];
+                    rows.AddRange(InFrame(SpaceAbove(rows.Count == 0 ? 2 * space : 3 * space, box)));
+                    break;
+
+                case SectionDesign.Bars when titleRows.Count > 0:
+                    var bar = Bar(inside => inside.TitleRows(title), _textSize * 0.15, BarColorOf(_look), inset: _textSize * 0.6);
+                    rows.AddRange([bar with { SpaceBefore = space, KeepWithNext = true }, .. SpaceAbove(_textSize * 0.4, under)]);
                     break;
 
                 case SectionDesign.Open when titleRows.Count > 0:
@@ -348,7 +434,7 @@ public partial class ResumeLayout
                     break;
 
                 // A section without a title goes on with the one above. It still gets the space that separates them.
-                case SectionDesign.Open:
+                case SectionDesign.Open or SectionDesign.Bars:
                     rows.AddRange([new Row(0) { SpaceBefore = space, KeepWithNext = true }, .. under]);
                     break;
 
@@ -383,8 +469,8 @@ public partial class ResumeLayout
         var rows = Paragraph(
             [new TextRun(Capitals(title, _look.TitlesInCapitals), _sectionTitleStyle)], lineSpacing: 1.35, position: _look.TitlePosition);
 
-        // Bands have their own lines.
-        if (rows.Count > 0 && _look.TitlesHaveLines && !HasBands)
+        // Bands have their own lines, and bars need none.
+        if (rows.Count > 0 && _look.TitlesHaveLines && Design is not (SectionDesign.Bands or SectionDesign.Bars))
         {
             var last = rows[^1];
             rows[^1] = last with

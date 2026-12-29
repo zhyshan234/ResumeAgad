@@ -26,6 +26,9 @@ internal class ExampleColumns
     /// <summary>Whether the right column has more text than the left one.</summary>
     public bool IsRightMain => _isRightMain;
 
+    /// <summary>Where the right column starts. Only two columns have this.</summary>
+    public double RightStart => _rightStart;
+
     public bool AreTwo => _rightStart < double.PositiveInfinity;
 
     /// <summary>Whether the two columns take up a good part of the height of the text.</summary>

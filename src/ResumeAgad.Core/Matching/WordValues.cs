@@ -37,18 +37,15 @@ internal static partial class WordValues
     public static string? ToHex(this OpenXmlSimpleType? value) => ToHex(value?.InnerText);
 
     public static string? ToHex(string? value) =>
-        value is not null && HexColor().IsMatch(value) ? $"#{value.TrimStart('#').ToUpperInvariant()}" : null;
+        value is not null && ColorDigits().IsMatch(value) ? $"#{value.TrimStart('#').ToUpperInvariant()}" : null;
 
     /// <summary>Whether text in black is hard to read on this color. Word then uses white.</summary>
     public static bool IsDark(string color)
     {
-        var (red, green, blue) = PartsOf(color);
+        var (red, green, blue) = HexColor.PartsOf(color);
         return red * 0.299 + green * 0.587 + blue * 0.114 < 96;
     }
 
-    public static (int Red, int Green, int Blue) PartsOf(string color) =>
-        (Convert.ToInt32(color[1..3], 16), Convert.ToInt32(color[3..5], 16), Convert.ToInt32(color[5..7], 16));
-
     [GeneratedRegex("^#?[0-9A-Fa-f]{6}$")]
-    private static partial Regex HexColor();
+    private static partial Regex ColorDigits();
 }

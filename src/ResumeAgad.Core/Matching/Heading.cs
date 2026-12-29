@@ -54,7 +54,7 @@ internal record HeadingStyle(double Size, string Font, bool IsBold, bool IsCapit
 
     private static string ColorOf(ExampleText text)
     {
-        var (red, green, blue) = WordValues.PartsOf(text.Color);
+        var (red, green, blue) = HexColor.PartsOf(text.Color);
         return Math.Min(red, Math.Min(green, blue)) > 200 ? text.Background : text.Color;
     }
 }

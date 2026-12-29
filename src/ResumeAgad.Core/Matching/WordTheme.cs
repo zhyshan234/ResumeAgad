@@ -47,7 +47,7 @@ internal class WordTheme(ThemePart? part)
     // The theme's lighter and darker versions of a color.
     private static string Mix(string color, double kept, double added)
     {
-        var (red, green, blue) = WordValues.PartsOf(color);
+        var (red, green, blue) = HexColor.PartsOf(color);
         return $"#{Change(red):X2}{Change(green):X2}{Change(blue):X2}";
 
         int Change(int part) => (int)Math.Round(Math.Clamp(part * kept + 255 * added, 0, 255));

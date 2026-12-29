@@ -468,6 +468,58 @@ public class ResumeLayoutTests
             AssertReadable(LayOut(Data.Resumes[0] with { Look = new() { HeadingColor = color, SectionDesign = design, NameHasBanner = true } }));
     }
 
+    [Theory]
+    [InlineData("#ffd400")]
+    [InlineData("#808080")]
+    [InlineData("#42a8c0")]
+    [InlineData("not a color")]
+    public void Any_color_of_an_example_is_easy_to_read(string color)
+    {
+        var colors = new ExampleColors { Heading = HexColor.IsValid(color) ? HexColor.DarkenForWhite(color) : color, Banner = color, Band = color, Side = color };
+        foreach (var design in Enum.GetValues<SectionDesign>())
+        {
+            AssertReadable(LayOut(Data.Resumes[0] with
+            {
+                Look = Looks.ColoredColumns with { ExampleColors = colors, SectionDesign = design, NameHasBanner = true },
+            }));
+        }
+    }
+
+    [Fact]
+    public void The_color_behind_the_side_column_fills_every_page()
+    {
+        var look = Looks.ColoredColumns;
+        var layout = LayOutWith(look);
+        var width = layout.Pages[0].Rules[0].Width;
+
+        Assert.True(layout.Pages.Count > 1);
+        Assert.All(layout.Pages, page => Assert.Equal(new PlacedRule(0, 0, width, page.Height, "#23395b"), page.Rules[0]));
+        Assert.All(layout.Pages.SelectMany(page => page.Texts), text => Assert.Equal(text.X < width, text.Style.Color == HexColor.White));
+
+        // Below a name across the page, it starts under the name.
+        var below = LayOutWith(look with { ContactBesideName = false }).Pages;
+        Assert.True(below[0].Rules[0].Y > below[0].Texts[0].Y);
+        Assert.Equal(0, below[1].Rules[0].Y);
+
+        static PageLayout LayOutWith(ResumeLook look) => ResumeLayout.Create(
+            new ResumeContent(new Profile { Name = "Alex Sample", Email = "alex@example.com" }, [ManyJobs, Paragraph("More")])
+            {
+                Look = look,
+                SideIds = ["about"],
+            });
+    }
+
+    [Fact]
+    public void A_name_beside_a_colored_column_has_space_in_its_frame()
+    {
+        var layout = LayOut(Data.Resumes[0] with { Look = Looks.ColoredColumns with { SectionDesign = SectionDesign.Bands } });
+        var frame = layout.Pages[0].Rules.First(rule => rule.Width < 1);
+        var name = Find(layout, "ALEX SAMPLE");
+
+        Assert.True(name.X > frame.X + 5);
+        Assert.True(name.Y - name.Style.Size > frame.Y + 5);
+    }
+
     private static void AssertReadable(PageLayout layout) => Assert.All(layout.Pages, page => Assert.All(page.Texts, text =>
     {
         var behind = page.Rules.LastOrDefault(rule => rule.X <= text.X && rule.X + rule.Width > text.X && rule.Y < text.Y && rule.Y + rule.Thickness > text.Y);

@@ -280,6 +280,30 @@ public sealed class LayoutFinderTests : IDisposable
     }
 
     [Fact]
+    public void The_exact_color_behind_a_side_column_is_found()
+    {
+        const string text = "Kept the records of a small shop";
+        var look = FindLayout(PdfFile.Create(
+            "q 0.2 0.4 0.4 rg 0 0 200 842 re f Q\n" + Column(30, 700, "#Skills", "Excel", "#Languages", "English")
+            + Column(230, 700, "#Experience", text, text, text, "#Education", text))).Look;
+
+        Assert.Equal((true, "#336666"), (look.SideIsColored, look.ExampleColors?.Side?.ToLowerInvariant()));
+    }
+
+    [Theory]
+    [InlineData("0.1 0.2 0.5", "#1a3380")]
+    [InlineData("0.8 0.8 0.8", "#cccccc")]
+    public void Bars_behind_the_titles_without_a_frame_are_found(string color, string expected)
+    {
+        string Bar(int y) => $"q {color} rg 40 {y - 6} 500 20 re f Q\n";
+        var look = FindLayout(PdfFile.Create(
+            Bar(700) + Column(45, 700, "#Experience") + Column(40, 670, Paragraph)
+            + Bar(600) + Column(45, 600, "#Skills") + Column(40, 570, Paragraph))).Look;
+
+        Assert.Equal((SectionDesign.Bars, expected), (look.SectionDesign, look.ExampleColors?.Band?.ToLowerInvariant()));
+    }
+
+    [Fact]
     public void A_name_at_the_start_of_a_column_on_the_right_is_not_centered()
     {
         const string text = "Kept the records of a small shop";
@@ -355,13 +379,13 @@ public sealed class LayoutFinderTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Georgia", 24, 276, 1440, "1F3864", ResumeFont.Serif, 12, LineSpacing.Normal, Margins.Wide, HeadingColor.Navy)]
-    [InlineData("Arial", 20, 240, 720, "C00000", ResumeFont.Sans, 10, LineSpacing.Tight, Margins.Narrow, HeadingColor.Maroon)]
-    [InlineData("Noto Sans", 16, 320, 840, "2E8B57", ResumeFont.Sans, 9.5, LineSpacing.Roomy, Margins.Normal, HeadingColor.Teal)]
-    [InlineData("Garamond", 21, 240, 720, "404040", ResumeFont.Serif, 10.5, LineSpacing.Tight, Margins.Narrow, HeadingColor.Black)]
+    [InlineData("Georgia", 24, 276, 1440, "1F3864", ResumeFont.Serif, 12, LineSpacing.Normal, Margins.Wide, HeadingColor.Navy, "#1f3864")]
+    [InlineData("Arial", 20, 240, 720, "C00000", ResumeFont.Sans, 10, LineSpacing.Tight, Margins.Narrow, HeadingColor.Maroon, "#c00000")]
+    [InlineData("Noto Sans", 16, 320, 840, "2E8B57", ResumeFont.Sans, 9.5, LineSpacing.Roomy, Margins.Normal, HeadingColor.Teal, "#2c8554")] // a little darker, so it is easy to read on white
+    [InlineData("Garamond", 21, 240, 720, "404040", ResumeFont.Serif, 10.5, LineSpacing.Tight, Margins.Narrow, HeadingColor.Black, null)]
     public void The_look_of_a_word_file_is_found(
         string font, int halfPoints, int line, int margin, string color,
-        ResumeFont expectedFont, double textSize, LineSpacing lineSpacing, Margins margins, HeadingColor headingColor)
+        ResumeFont expectedFont, double textSize, LineSpacing lineSpacing, Margins margins, HeadingColor headingColor, string? exactColor)
     {
         var styles =
             $"""
@@ -383,6 +407,8 @@ public sealed class LayoutFinderTests : IDisposable
                 LineSpacing = lineSpacing,
                 Margins = margins,
                 HeadingColor = headingColor,
+                ExampleColors = exactColor is null ? null : new ExampleColors { Heading = exactColor },
+                UsesExampleColors = exactColor is not null,
                 TitlesInCapitals = false,
                 TitlesHaveLines = false,
             },
