@@ -34,6 +34,8 @@ public static class Looks
         .. Enum.GetValues<SideColumn>().Select(side => Original with { SideColumn = side }),
         BandedColumns,
         BoxedColumns,
+        ColoredColumns,
+        EqualColumns,
         LeastLikeOriginal,
     ];
 
@@ -72,6 +74,27 @@ public static class Looks
         SectionDesign = SectionDesign.Boxes,
         SideColumn = SideColumn.Right,
         TitlesHaveLines = false,
+    };
+
+    public static ResumeLook ColoredColumns => new()
+    {
+        Font = ResumeFont.Sans,
+        HeadingColor = HeadingColor.Navy,
+        ExampleColors = new ExampleColors { Heading = "#23395b", Side = "#23395b" },
+        UsesExampleColors = true,
+        NamePosition = TextPosition.Left,
+        ContactBesideName = true,
+        SideColumn = SideColumn.Left,
+        SideIsColored = true,
+    };
+
+    public static ResumeLook EqualColumns => new()
+    {
+        HeadingColor = HeadingColor.Maroon,
+        NameHasBanner = true,
+        SectionDesign = SectionDesign.Bars,
+        SideColumn = SideColumn.Right,
+        SideWidth = 0.5,
     };
 
     public static ResumeLook Tightest => new()

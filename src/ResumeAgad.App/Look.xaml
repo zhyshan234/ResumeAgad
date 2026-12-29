@@ -446,11 +446,16 @@
         <Setter Property="ItemTemplate">
             <Setter.Value>
                 <DataTemplate DataType="{x:Type local:LookChoice}">
-                    <StackPanel Margin="0,12,16,0">
+                    <StackPanel x:Name="Part" Margin="0,12,16,0">
                         <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Style="{StaticResource SoftText}" Margin="0,0,0,4" />
                         <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Chosen}"
                                   Style="{StaticResource PickList}" AutomationProperties.Name="{Binding Label}" />
                     </StackPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsUseful}" Value="False">
+                            <Setter TargetName="Part" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </Setter.Value>
         </Setter>

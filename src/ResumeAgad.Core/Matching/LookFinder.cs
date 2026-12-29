@@ -26,16 +26,38 @@ internal static partial class LookFinder
     /// <param name="mainHeadings">The headings of the main column. The ones beside it can have another style.</param>
     public static ResumeLook Find(
         ImmutableList<PageText> texts, ImmutableList<Heading> headings, ImmutableList<Heading> mainHeadings, ExampleColumns columns,
-        double textSize)
+        bool hasTwoColumns, double textSize)
     {
         var look = new ResumeLook();
-        var margin = MarginOf(texts);
+        var side = hasTwoColumns ? SideColorOf(texts, columns) : null;
+
+        // Text on a colored column can start closer to the edge of the page than the rest, so the other side counts then.
+        var margin = side is not null && columns.IsRightMain
+            ? texts[0].PageWidth - texts.Max(text => text.Text.Right)
+            : MarginOf(texts);
         var name = NameIn(texts, headings, textSize);
+        var band = AreMost(HasBand) ? MostCommonOf(mainHeadings.FindAll(HasBand).Select(heading => heading.First), BackgroundOf) : null;
+        var isNameInSide = side is not null && name is not null && columns.IsSide(name);
+        var banner = name is not null && !isNameInSide && HasBanner(name.Text) ? BackgroundOf(name) : null;
+        var heading = MostCommonOf(mainHeadings.Select(heading => heading.First), text => HeadingStyle.Of(text.Text).Color);
         look = look with
         {
             TextSize = ResumeLook.TextSizes.MinBy(size => Math.Abs(size - textSize)),
-            SectionDesign = AreMost(HasBand) ? SectionDesign.Bands : AreMost(HasBox) ? SectionDesign.Boxes : SectionDesign.Open,
+            SectionDesign = band is not null
+                ? AreMost(HasBox) && !WordValues.IsDark(band) ? SectionDesign.Bands : SectionDesign.Bars
+                : AreMost(HasBox) ? SectionDesign.Boxes : SectionDesign.Open,
+            HeadingColor = mainHeadings.CountBy(heading => HeadingColorOf(heading.Style.Color)).MaxBy(count => count.Value).Key,
+            SideIsColored = side is not null,
         };
+        var colors = new ExampleColors { Heading = HexColor.DarkenForWhite(heading), Banner = banner, Band = band, Side = side };
+        var hasColors = (band ?? side ?? banner) is not null || HueOf(heading) is not null;
+        if (hasColors && !ResumeLayout.HasColors(look, colors))
+            look = look with { ExampleColors = colors, UsesExampleColors = true };
+
+        // In a box or frame, the text is narrower than the column.
+        if (hasTwoColumns)
+            look = look with { SideWidth = SideWidthOf(texts, columns, margin, 2 * (ResumeLayout.TextMarginOf(look) - ResumeLayout.MarginOf(look))) };
+
         return look with
         {
             Font = PageText.MostCommon(texts, text => FontOf(text.Font)),
@@ -43,21 +65,22 @@ internal static partial class LookFinder
                 ? Closest<LineSpacing>(option => ResumeLayout.LineSpacingOf(look with { LineSpacing = option }) - spacing)
                 : look.LineSpacing,
             Margins = Closest<Margins>(option => ResumeLayout.TextMarginOf(look with { Margins = option }) - margin),
-            HeadingColor = mainHeadings.CountBy(heading => HeadingColorOf(heading.Style.Color)).MaxBy(count => count.Value).Key,
             PaperSize = Closest<PaperSize>(option =>
                 ResumeLayout.PageSizeOf(look with { PaperSize = option }).Width - texts[0].PageWidth),
             NamePosition = name is null ? look.NamePosition : IsAtColumnStart(name) ? TextPosition.Left : PositionOf(name, margin),
             NameInCapitals = name is null ? look.NameInCapitals : HeadingStyle.Of(name.Text).IsCapitals,
             NameInBold = name is null || name.Text.IsBold || BoldName().IsMatch(name.Text.Font),
             NameIsLarge = name is not null && name.Text.Size / textSize > (ResumeLayout.UsualName + ResumeLayout.LargeName) / 2,
-            NameHasBanner = name is not null && WordValues.IsDark(name.Text.Background),
-            ContactBesideName = name is not null && HasContactBeside(name),
+            NameHasBanner = banner is not null,
+            ContactBesideName = name is not null && (isNameInSide || HasContactBeside(name)),
             DatesOnLeft = HasDatesOnLeft(),
             TitlePosition = AreMost(heading => PositionOf(heading.First, margin) == TextPosition.Centered)
                 ? TextPosition.Centered
                 : TextPosition.Left,
             TitlesInCapitals = AreMost(heading => heading.Style.IsCapitals),
-            TitlesHaveLines = AreMost(heading => heading.Style.HasLine),
+
+            // Bars never have lines under them, so this keeps the usual choice.
+            TitlesHaveLines = look.SectionDesign == SectionDesign.Bars || AreMost(heading => heading.Style.HasLine),
         };
 
         // The main column can start so far to the right that a name at its start is in the middle of the page.
@@ -106,6 +129,39 @@ internal static partial class LookFinder
                 && !headings.Exists(heading => heading.First == text || heading.Last == text)
                 && (HeadingStyle.Of(text.Text).IsLarger(textSize) || text.Place.CompareTo(headings.Min(heading => heading.First.Place)) < 0))
             .MaxBy(text => text.Text.Size);
+
+    /// <summary>The color behind most of the side column, or null when it is the same as behind the main one.</summary>
+    private static string? SideColorOf(ImmutableList<PageText> texts, ExampleColumns columns)
+    {
+        var inSide = texts.FindAll(columns.IsSide);
+        var color = MostCommonOf(inSide, BackgroundOf);
+        var isMost = LettersIn(inSide.FindAll(text => BackgroundOf(text) == color)) > LettersIn(inSide) * 0.6;
+        return isMost && color != MostCommonOf(texts.RemoveAll(columns.IsSide), BackgroundOf) && HexColor.ContrastOf(color, HexColor.White) > 1.03
+            ? color
+            : null;
+
+        static int LettersIn(ImmutableList<PageText> texts) => texts.Sum(text => text.Text.Text.Length);
+    }
+
+    /// <param name="insets">The space between the text and both sides of its box or frame. On the left, it is a part of what is measured.</param>
+    private static double SideWidthOf(ImmutableList<PageText> texts, ExampleColumns columns, double margin, double insets)
+    {
+        var right = Math.Max(texts.Max(text => text.Text.Right), texts[0].PageWidth - margin);
+        var side = columns.IsRightMain ? columns.RightStart - margin : right - columns.RightStart + insets;
+        return ResumeLook.SideWidths.MinBy(width => Math.Abs(width - side / (right - margin + insets)));
+    }
+
+    // Under white text the color can be too light to read it, so it gets darker.
+    private static string BackgroundOf(PageText text) =>
+        IsLight(text.Text) && text.Text.Background != ExampleText.White ? HexColor.DarkenForWhite(text.Text.Background) : text.Text.Background;
+
+    private static bool HasBanner(ExampleText name) =>
+        name.Background != ExampleText.White && (IsLight(name) || WordValues.IsDark(name.Background));
+
+    private static bool IsLight(ExampleText text) => HexColor.ContrastOf(text.Color, HexColor.White) < 1.6;
+
+    private static string MostCommonOf(IEnumerable<PageText> texts, Func<PageText, string> colorOf) =>
+        texts.GroupBy(colorOf).MaxBy(group => group.Sum(text => text.Text.Text.Length))!.Key;
 
     // A long text can start at the margin and still have its middle near the middle of the page.
     private static TextPosition PositionOf(PageText text, double margin) =>
@@ -162,7 +218,7 @@ internal static partial class LookFinder
     /// <returns>From 0 to 360, where 0 is red, 120 is green and 240 is blue. It is null for black, gray and white.</returns>
     private static double? HueOf(string color)
     {
-        var (red, green, blue) = WordValues.PartsOf(color);
+        var (red, green, blue) = HexColor.PartsOf(color);
         var most = Math.Max(red, Math.Max(green, blue));
         double range = most - Math.Min(red, Math.Min(green, blue));
         if (range <= LeastColor)

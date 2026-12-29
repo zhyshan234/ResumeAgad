@@ -93,6 +93,9 @@ public partial class MatchScreen : UserControl
             }
         }
 
+        // Some lists only matter with a choice from another one.
+        foreach (var choice in AllLook)
+            choice.Show(look);
         ShowPreview();
     }
 
